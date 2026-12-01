@@ -22,3 +22,10 @@ Enforce unidirectional imports (`app` -> `pages` -> `widgets` -> `features` -> `
 - 2D viewport must clearly render: nodes, coverage zones, active links with link quality/speed indication, packet transmission flashes, and link drops/disruptions.
 - Control Panel must support opening in its own tab and stay synchronized with the backend state via WebSocket/HTTP (start, pause, reset, chaos/mobility, range, delay, disruption controls, interactive ping trigger).
 - Zero comments in TypeScript/TSX/CSS files. Keep components small, declarative, and minimal.
+
+## Allowed Dependencies (Strict Minimalism)
+- Core: `react`, `react-dom`, `react-router-dom`, `zustand`.
+- Networking: native `fetch` and native `WebSocket`. No Axios or extra WS wrappers.
+- Rendering: native HTML5 `<canvas>` 2D API. No Canvas/SVG frameworks.
+- Styling: CSS Modules (`*.module.css`). No CSS frameworks or component libraries.
+- Scripts in `package.json` must include `typecheck` (`tsc --noEmit`) and `build` (`vite build`).

@@ -32,3 +32,13 @@ Organize `core/` strictly by dependency direction (inner layers never import out
 - Isolate `MediumAdapter` cleanly so future `SerialAdapter` (`/dev/ttyRADIO0` PTY) and `BleHciAdapter` (`/dev/vhci`) plug into the exact same `Ether` pipeline without changing domain logic.
 - Inject predictable node IP (`10.10.0.x`), `POLYGON_NODE_ID`, `POLYGON_NODE_IP`, `POLYGON_SUBNET`, and `POLYGON_PEERS` into containers.
 - Zero comments in Go source files. Keep functions small, cohesive, and explicit in error handling.
+
+## Allowed Dependencies (Strict Minimalism)
+- HTTP routing: standard library `net/http` (Go 1.22+ patterns). No web frameworks (no Gin, Echo, Fiber, Chi).
+- WebSocket: `github.com/coder/websocket`.
+- Config: `gopkg.in/yaml.v3`.
+- Containers & Linux networking: `github.com/docker/docker/client`, `github.com/vishvananda/netlink`, `github.com/vishvananda/netns`, `golang.org/x/sys/unix`.
+
+## Runtime Modes & Linux TAP Pattern
+- Support `--mode=mock` (in-memory fake nodes and packets for fast native macOS development) and `--mode=docker` (real Docker containers + Linux TAP).
+- For `TapAdapter` in `--mode=docker`: lock OS thread (`runtime.LockOSThread`), enter container netns via `/proc/<pid>/ns/net`, open `/dev/net/tun` with `IFF_TAP | IFF_NO_PI` named `eth0`, assign `10.10.0.X/24` and bring link UP via `netlink`, restore host netns, and keep the open `*os.File` descriptor in Go userspace to read/write raw L2 Ethernet frames directly. Do not create Linux bridges or host `veth` pairs.

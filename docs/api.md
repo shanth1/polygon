@@ -3,22 +3,67 @@
 Base URL: `http://localhost:8080/api/v1`
 WebSocket: `ws://localhost:8080/ws`
 
-All payloads use JSON.
+All JSON field names use `camelCase`.
+
+## Shared JSON Models
+
+### SimulationParams
+```json
+{
+  "chaos": 0.4,
+  "speed": 6.0,
+  "range": 75.0,
+  "delayMs": 20,
+  "dropRate": 0.05,
+  "bandwidthKbps": 1000
+}
+```
+
+### NodeState
+```json
+{
+  "id": "node-1",
+  "ip": "10.10.0.1",
+  "pos": { "x": 42.5, "y": 110.2, "z": 0.0 },
+  "status": "running"
+}
+```
+
+### LinkState
+```json
+{
+  "from": "node-1",
+  "to": "node-2",
+  "distance": 48.3,
+  "reachable": true,
+  "speedKbps": 720,
+  "delayMs": 28,
+  "loss": 0.08
+}
+```
 
 ## HTTP Endpoints
 
-- `GET /state` — Full snapshot of simulation status, runtime parameters, nodes, and computed links.
-- `POST /simulation/start` — Start or resume mobility and packet forwarding.
-- `POST /simulation/pause` — Pause simulation ticks.
-- `POST /simulation/reset` — Reset node positions and runtime counters.
-- `PATCH /simulation/params` — Update live runtime parameters (`chaos`, `range`, `delayMs`, `dropRate`, `bandwidthKbps`).
-- `POST /nodes/{id}/ping` — Execute an ICMP ping from node `{id}` to `{"targetIp": "10.10.0.2", "count": 1}` inside the container and stream output.
-- `GET /nodes/{id}/logs` — Retrieve recent log entries for node `{id}`.
+- `GET /state` -> `200 OK`
+```json
+{
+  "status": "running",
+  "world": { "width": 200, "height": 200 },
+  "params": { "chaos": 0.4, "speed": 6.0, "range": 75.0, "delayMs": 20, "dropRate": 0.05, "bandwidthKbps": 1000 },
+  "nodes": [],
+  "links": []
+}
+```
+- `POST /simulation/start` -> `200 OK` `{ "status": "running" }`
+- `POST /simulation/pause` -> `200 OK` `{ "status": "paused" }`
+- `POST /simulation/reset` -> `200 OK` `{ "status": "paused" }`
+- `PATCH /simulation/params` (body: partial `SimulationParams`) -> `200 OK` (returns updated `SimulationParams`)
+- `POST /nodes/{id}/ping` (body: `{ "targetIp": "10.10.0.2", "count": 3 }`) -> `202 Accepted` `{ "started": true }`
+- `GET /nodes/{id}/logs` -> `200 OK` `{ "nodeId": "node-1", "lines": [{ "timestamp": 1700000000000, "stream": "stdout", "line": "..." }] }`
 
 ## WebSocket Messages (Server -> Client)
 
-All events share a minimal envelope:
-
+Envelope:
 ```json
 {
   "type": "snapshot | packet | log | status",
@@ -27,8 +72,24 @@ All events share a minimal envelope:
 }
 ```
 
-### Event Types
-- `snapshot` — Periodic world update containing `nodes` (`id`, `ip`, `pos: {x, y, z}`, `status`), `links` (`from`, `to`, `distance`, `reachable`, `speedKbps`, `delayMs`, `loss`), and active `params`.
-- `packet` — Real intercepted frame event (`from`, `to`, `protocol`, `sizeBytes`, `delivered`, `delayMs`) used to animate live packet flashes and drops.
-- `log` — Container log line (`nodeId`, `stream`, `line`).
-- `status` — Simulation lifecycle state change (`running`, `paused`, `stopped`).
+- `snapshot` payload: same object as `GET /state`.
+- `packet` payload:
+```json
+{
+  "from": "node-1",
+  "to": "node-2",
+  "protocol": "icmp",
+  "sizeBytes": 98,
+  "delivered": true,
+  "delayMs": 28
+}
+```
+- `log` payload:
+```json
+{
+  "nodeId": "node-1",
+  "stream": "stdout",
+  "line": "64 bytes from 10.10.0.2: seq=0 ttl=64 time=28.4 ms"
+}
+```
+- `status` payload: `{ "status": "running" }`

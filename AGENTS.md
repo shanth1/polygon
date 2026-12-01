@@ -34,3 +34,13 @@ Read only the files relevant to your active task:
 ## Local Development Runtime
 - Host OS is macOS with **OrbStack** and Docker.
 - Linux-specific networking primitives (`netns`, `TAP`, `veth`) cannot run natively on Darwin. The Go core that manipulates Linux network interfaces must run inside the OrbStack Linux runtime or a privileged Linux container with access to Docker and host network namespaces.
+
+## Verification Loop (Mandatory Before Finishing Any Task)
+A task is complete only after all relevant checks pass with zero warnings:
+- Backend (`core/`): `go vet ./...` and `go test ./...`
+- Frontend (`web/`): `npm run typecheck` and `npm run build`
+- SDK (`sdk/go/`): `go vet ./...` and `go test ./...`
+
+## Local Execution Strategy on macOS (OrbStack)
+- Unit tests and `--mode=mock` run natively on macOS.
+- Real container networking (`--mode=docker`) requires Linux `netns` and `/dev/net/tun` and must run inside a privileged Linux container on OrbStack (`--privileged --pid=host -v /var/run/docker.sock:/var/run/docker.sock -p 8080:8080`). Never write Darwin workarounds for Linux `TAP`/`netns`.
