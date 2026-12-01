@@ -1,1 +1,12 @@
 .DS_Store
+.env
+.env.*
+bin/
+dist/
+build/
+coverage/
+*.out
+*.log
+node_modules/
+roadmap/*.pdf
+roadmap/*.png

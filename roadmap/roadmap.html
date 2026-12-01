@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Polygon — Дорожная карта</title>
+    <style>
+      @page {
+        size: 16in 9in;
+        margin: 0;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+        width: 1920px;
+        height: 1080px;
+        padding: 56px 64px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 24px;
+      }
+
+      .title-group h1 {
+        font-size: 46px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #0f172a;
+        line-height: 1.1;
+      }
+
+      .title-group p {
+        margin-top: 8px;
+        font-size: 20px;
+        color: #475569;
+        font-weight: 400;
+      }
+
+      .meta-badge {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e40af;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        padding: 10px 18px;
+        border-radius: 999px;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+
+      .track {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 24px;
+        flex: 1;
+        margin: 36px 0 28px 0;
+        align-items: stretch;
+      }
+
+      .stage {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 26px 24px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        position: relative;
+        border-top-width: 6px;
+      }
+
+      .stage-1 {
+        border-top-color: #2563eb;
+      }
+      .stage-2 {
+        border-top-color: #0891b2;
+      }
+      .stage-3 {
+        border-top-color: #059669;
+      }
+      .stage-4 {
+        border-top-color: #d97706;
+      }
+      .stage-5 {
+        border-top-color: #7c3aed;
+      }
+
+      .stage-header {
+        margin-bottom: 18px;
+      }
+
+      .stage-num {
+        display: inline-block;
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 4px 10px;
+        border-radius: 6px;
+        margin-bottom: 12px;
+      }
+
+      .stage-1 .stage-num {
+        background: #dbeafe;
+        color: #1d4ed8;
+      }
+      .stage-2 .stage-num {
+        background: #cffafe;
+        color: #0e7490;
+      }
+      .stage-3 .stage-num {
+        background: #d1fae5;
+        color: #047857;
+      }
+      .stage-4 .stage-num {
+        background: #fef3c7;
+        color: #b45309;
+      }
+      .stage-5 .stage-num {
+        background: #ede9fe;
+        color: #6d28d9;
+      }
+
+      .stage-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.25;
+        margin-bottom: 6px;
+      }
+
+      .stage-sub {
+        font-size: 14px;
+        color: #64748b;
+        line-height: 1.4;
+      }
+
+      .stage-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+        margin-top: 8px;
+        flex: 1;
+      }
+
+      .stage-list li {
+        font-size: 15px;
+        line-height: 1.45;
+        color: #334155;
+        padding-left: 18px;
+        position: relative;
+      }
+
+      .stage-list li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 8px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #94a3b8;
+      }
+
+      .stage-1 .stage-list li::before {
+        background: #2563eb;
+      }
+      .stage-2 .stage-list li::before {
+        background: #0891b2;
+      }
+      .stage-3 .stage-list li::before {
+        background: #059669;
+      }
+      .stage-4 .stage-list li::before {
+        background: #d97706;
+      }
+      .stage-5 .stage-list li::before {
+        background: #7c3aed;
+      }
+
+      .stage-tags {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .tag {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+        background: #f1f5f9;
+        padding: 4px 9px;
+        border-radius: 6px;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 18px;
+        font-size: 14px;
+        color: #64748b;
+      }
+
+      .flow-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 600;
+        color: #334155;
+      }
+
+      .arrow {
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="title-group">
+        <h1>Polygon — Дорожная карта развития</h1>
+        <p>Модульная платформа эмуляции распределенных и оппортунистических сетей</p>
+      </div>
+      <div class="meta-badge">Архитектурные этапы</div>
+    </header>
+
+    <main class="track">
+      <section class="stage stage-1">
+        <div class="stage-header">
+          <span class="stage-num">Этап 1 • MVP</span>
+          <h2 class="stage-title">Ядро и 2D-демо</h2>
+          <p class="stage-sub">Базовый фундамент и живая симуляция реального трафика</p>
+        </div>
+        <ul class="stage-list">
+          <li>
+            Гексагональное ядро на Go: Docker + <strong>netns</strong> + L2 TAP и Userspace Virtual
+            Ether
+          </li>
+          <li>
+            Реальный трафик (ICMP ping, TCP, UDP) для произвольных Linux-бинарников и скриптов
+          </li>
+          <li>Хаотичное 2D-движение узлов (хранение координат в 3D)</li>
+          <li>
+            Веб-интерфейс (FSD): 2D-сцена (зоны, связи, скорость, вспышки пакетов, обрывы) и
+            заглушка 3D
+          </li>
+          <li>
+            Отдельная вкладка Control Panel, живые логи узлов, YAML-заготовка и базовый Go SDK
+          </li>
+        </ul>
+        <div class="stage-tags">
+          <span class="tag">Go</span>
+          <span class="tag">Docker / TAP</span>
+          <span class="tag">React + TS</span>
+          <span class="tag">HTTP + WS</span>
+        </div>
+      </section>
+
+      <section class="stage stage-2">
+        <div class="stage-header">
+          <span class="stage-num">Этап 2</span>
+          <h2 class="stage-title">Радиомодели и метрики</h2>
+          <p class="stage-sub">Реалистичность беспроводной среды и сбор данных</p>
+        </div>
+        <ul class="stage-list">
+          <li>Полноценные YAML-сценарии и генерация топологий через Go / Python SDK</li>
+          <li>
+            Радиопрофили: затухание сигнала (Path Loss), джиттер, ограничение пропускной способности
+          </li>
+          <li>Базовая модель полудуплексного эфира и коллизий пакетов</li>
+          <li>Side-channel Unix-сокет для опциональных бизнес-метрик приложений из контейнера</li>
+          <li>Экспорт телеметрии и матрицы контактов в CSV, Parquet и Prometheus</li>
+        </ul>
+        <div class="stage-tags">
+          <span class="tag">Path Loss</span>
+          <span class="tag">Collisions</span>
+          <span class="tag">Unix Socket</span>
+          <span class="tag">Parquet</span>
+        </div>
+      </section>
+
+      <section class="stage stage-3">
+        <div class="stage-header">
+          <span class="stage-num">Этап 3</span>
+          <h2 class="stage-title">3D-физика и не-IP среды</h2>
+          <p class="stage-sub">Переход к трехмерному пространству, радио и BLE</p>
+        </div>
+        <ul class="stage-list">
+          <li>Подключаемый 3D-визуализатор (Three.js / Godot) поверх существующего стрима</li>
+          <li>
+            Импорт 3D-траекторий (CSV) и высокочастотный gRPC API для внешнего управления роем
+          </li>
+          <li>Непрерывный расчет контактов (Swept Sphere) для сверхбыстрых объектов</li>
+          <li>3D-препятствия, импорт зданий (OSM) и Raycasting прямой видимости</li>
+          <li>
+            Новые адаптеры среды: <strong>Virtual Serial (PTY)</strong> для LoRa/радио и
+            <strong>VHCI</strong> для BLE
+          </li>
+        </ul>
+        <div class="stage-tags">
+          <span class="tag">3D / Raycast</span>
+          <span class="tag">gRPC</span>
+          <span class="tag">Serial / LoRa</span>
+          <span class="tag">BLE VHCI</span>
+        </div>
+      </section>
+
+      <section class="stage stage-4">
+        <div class="stage-header">
+          <span class="stage-num">Этап 4</span>
+          <h2 class="stage-title">Масштаб и исследования</h2>
+          <p class="stage-sub">Высокие нагрузки, аппаратная эмуляция и научная база</p>
+        </div>
+        <ul class="stage-list">
+          <li>Пространственная индексация (Octree / BVH) для сотен и тысяч узлов</li>
+          <li>Опциональное ускорение Data Plane через AF_XDP или tc-bpf + EDT</li>
+          <li>Режим виртуального / ускоренного времени для массовых статистических прогонов</li>
+          <li>Аппаратная эмуляция микроконтроллеров (Renode / QEMU) для прошивок ESP32 и STM32</li>
+          <li>Импорт реальных карт высот и рельефа местности (DEM / GeoTIFF)</li>
+        </ul>
+        <div class="stage-tags">
+          <span class="tag">Octree / BVH</span>
+          <span class="tag">AF_XDP / eBPF</span>
+          <span class="tag">Renode</span>
+          <span class="tag">DEM / GeoTIFF</span>
+        </div>
+      </section>
+
+      <section class="stage stage-5">
+        <div class="stage-header">
+          <span class="stage-num">Этап 5</span>
+          <h2 class="stage-title">Экосистема и Playground</h2>
+          <p class="stage-sub">Удобство создания сцен и демонстрации без установки</p>
+        </div>
+        <ul class="stage-list">
+          <li>Визуальный редактор сценариев (Drag & Drop узлов, стен, зон и экспорт в YAML)</li>
+          <li>Высокопроизводительный десктопный 3D-клиент (Bevy / Godot) для сверхбольших роев</li>
+          <li>Библиотека готовых профилей (городская среда, орбита, открытый полигон)</li>
+          <li>
+            Интерактивная браузерная песочница на базе WebAssembly Linux-ядра (Unkernel и аналоги)
+          </li>
+        </ul>
+        <div class="stage-tags">
+          <span class="tag">Visual Builder</span>
+          <span class="tag">Bevy / Godot</span>
+          <span class="tag">WASM / Unkernel</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="flow-bar">
+        <span>MVP (2D + L2 TAP)</span>
+        <span class="arrow">→</span>
+        <span>Радио + Метрики</span>
+        <span class="arrow">→</span>
+        <span>3D + LoRa / BLE</span>
+        <span class="arrow">→</span>
+        <span>Масштаб + Железо</span>
+        <span class="arrow">→</span>
+        <span>Экосистема</span>
+      </div>
+      <div>Polygon • Hexagonal Go Core • FSD React UI • Zero-Lock-In Workloads</div>
+    </footer>
+  </body>
+</html>
