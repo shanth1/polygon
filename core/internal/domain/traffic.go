@@ -49,9 +49,11 @@ type Event struct {
 
 type PingRequest struct {
 	SourceID NodeID
+	SourceIP string
 	TargetID NodeID
 	TargetIP string
 	Count    int
+	Range    float64
 	Link     LinkState
 }
 

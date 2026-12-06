@@ -22,13 +22,14 @@ export function AppLayout() {
         </nav>
         <div className={styles.telemetry}>
           <ViewModeSwitch />
+          <Badge label="mock · no containers" tone="warning" />
           <Badge label={status} tone={status === 'running' ? 'success' : 'neutral'} />
           <Badge label={connection} tone={connection === 'connected' ? 'success' : 'warning'} />
         </div>
       </header>
       {error && <div className={styles.error} role="alert">{error}</div>}
       <main className={styles.main}><Outlet /></main>
-      <footer className={styles.footer}><span>POLYGON / MVP</span><span>REAL WORKLOADS · VIRTUAL MEDIUM</span></footer>
+      <footer className={styles.footer}><span>POLYGON / MVP</span><span>MOCK RUNTIME · SIMULATED ICMP · VIRTUAL MEDIUM</span></footer>
     </div>
   )
 }

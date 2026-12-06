@@ -1,19 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useLinkStore } from '@/entities/link'
 import { useNodeStore } from '@/entities/node'
+import { useSimulationConfigStore } from '@/entities/simulation-config'
 import { pingNode } from '@/shared/api'
 import { getErrorMessage } from '@/shared/lib'
-import { Button } from '@/shared/ui'
+import { Badge, Button } from '@/shared/ui'
 import styles from './ping-node.module.css'
 
 export function PingNode() {
   const nodes = useNodeStore((state) => state.nodes)
   const order = useNodeStore((state) => state.order)
+  const selectNode = useNodeStore((state) => state.selectNode)
+  const range = useSimulationConfigStore((state) => state.params.range)
   const [sourceId, setSourceId] = useState('')
   const [targetIp, setTargetIp] = useState('')
   const [count, setCount] = useState(3)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [lastRunSource, setLastRunSource] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const targetId = order.find((id) => nodes[id].ip === targetIp)
+  const link = useLinkStore((state) => state.links[`${sourceId}:${targetId ?? ''}`])
 
   useEffect(() => {
     if (!nodes[sourceId]) {
@@ -28,12 +36,12 @@ export function PingNode() {
     event.preventDefault()
     setError(null)
     setMessage(null)
-    if (!sourceId || !targetIp) {
+    setLastRunSource(null)
+    if (!sourceId || !targetId) {
       setError('Select two different nodes')
       return
     }
-    const target = order.find((id) => nodes[id].ip === targetIp)
-    if (target === sourceId) {
+    if (targetId === sourceId) {
       setError('Source and target must differ')
       return
     }
@@ -44,7 +52,9 @@ export function PingNode() {
     setPending(true)
     try {
       await pingNode(sourceId, targetIp, count)
-      setMessage(`Ping started: ${sourceId} → ${targetIp}`)
+      const linkStatus = link ? `${link.distance.toFixed(1)} u · ${link.reachable ? 'reachable' : 'out of range'} at start` : 'link state unavailable'
+      setMessage(`Ping started: ${sourceId} → ${targetId} (${targetIp}) · ${linkStatus}`)
+      setLastRunSource(sourceId)
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Failed to start ping'))
     } finally {
@@ -70,11 +80,28 @@ export function PingNode() {
         <span>Packets</span>
         <input type="number" min={1} max={20} step={1} value={count} disabled={pending} onChange={(event) => setCount(event.currentTarget.valueAsNumber)} />
       </label>
-      <Button type="submit" variant="primary" disabled={pending || order.length < 2}>
+      <Button type="submit" variant="primary" disabled={pending || !sourceId || !targetId}>
         {pending ? 'Starting…' : 'Run ping'}
       </Button>
+      <div className={styles.route}>
+        <div className={styles.routeMain}>
+          <span>PACKET ROUTE</span>
+          <strong>{sourceId || 'Source'} ({nodes[sourceId]?.ip ?? '—'}) → {targetId || 'Target'} ({targetIp || '—'})</strong>
+        </div>
+        {link && <Badge label={link.reachable ? 'reachable' : 'out of range'} tone={link.reachable ? 'success' : 'danger'} />}
+      </div>
+      {link && (
+        <div className={styles.metrics}>
+          <span>Distance <strong>{link.distance.toFixed(1)} u</strong></span>
+          <span>Radio range <strong>{range.toFixed(1)} u</strong></span>
+          <span>Delay <strong>{link.delayMs} ms</strong></span>
+          <span>Packet loss <strong>{(link.loss * 100).toFixed(1)}%</strong></span>
+        </div>
+      )}
+      <p className={styles.note}>Mock ICMP · The link snapshot is captured at launch and kept for the whole batch.</p>
       <div className={styles.feedback} aria-live="polite">
-        {message && <span className={styles.success}>{message}. Results appear in the source node log.</span>}
+        {message && <span className={styles.success}>{message}</span>}
+        {lastRunSource && <Link to="/" onClick={() => selectNode(lastRunSource)}>Open {lastRunSource} logs</Link>}
         {error && <span className={styles.error} role="alert">{error}</span>}
       </div>
     </form>

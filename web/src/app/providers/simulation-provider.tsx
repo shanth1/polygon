@@ -4,7 +4,7 @@ import { useNodeLogStore } from '@/entities/node-log'
 import { useNodeStore } from '@/entities/node'
 import { usePacketStore } from '@/entities/packet-event'
 import { useSimulationConfigStore } from '@/entities/simulation-config'
-import { getState, parseSimulationEvent, type SimulationState } from '@/shared/api'
+import { getNodeLogs, getState, parseSimulationEvent, type SimulationState } from '@/shared/api'
 import { createWebSocketClient } from '@/shared/ws'
 
 function applySnapshot(state: SimulationState) {
@@ -23,11 +23,29 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
     let active = true
     let receivedSnapshot = false
     const controller = new AbortController()
+    let connected = false
+    const restoreLogs = async () => {
+      const nodeIds = Object.keys(useNodeLogStore.getState().logs)
+      const results = await Promise.allSettled(nodeIds.map(async (nodeId) => {
+        const result = await getNodeLogs(nodeId, controller.signal)
+        useNodeLogStore.getState().mergeLogs(nodeId, result.lines)
+      }))
+      if (active && results.some((result) => result.status === 'rejected')) {
+        useSimulationConfigStore.getState().setError('Failed to restore node logs after reconnect')
+      }
+    }
     const client = createWebSocketClient({
       url: webSocketUrl(),
       onStatus: (status) => {
-        if (active) {
-          useSimulationConfigStore.getState().setConnection(status)
+        if (!active) {
+          return
+        }
+        useSimulationConfigStore.getState().setConnection(status)
+        if (status === 'connected') {
+          if (connected) {
+            void restoreLogs()
+          }
+          connected = true
         }
       },
       onMalformedMessage: () => {

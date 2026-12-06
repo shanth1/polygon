@@ -65,7 +65,7 @@ export function NodeLogsPanel({ node }: NodeLogsPanelProps) {
     <section className={styles.panel}>
       <div className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>CONTAINER OUTPUT</span>
+          <span className={styles.eyebrow}>MOCK DIAGNOSTIC OUTPUT</span>
           <h2>{node ? node.id : 'Node logs'}</h2>
         </div>
         <div className={styles.actions}>

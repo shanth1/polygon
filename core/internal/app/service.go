@@ -173,6 +173,7 @@ func (s *SimulationService) Ping(sourceID domain.NodeID, targetIP string, count 
 			link = candidate
 		}
 	}
+	radioRange := s.state.Params.Range
 	s.mu.RUnlock()
 
 	if source.ID == "" {
@@ -187,9 +188,11 @@ func (s *SimulationService) Ping(sourceID domain.NodeID, targetIP string, count 
 
 	request := domain.PingRequest{
 		SourceID: source.ID,
+		SourceIP: source.IP,
 		TargetID: target.ID,
 		TargetIP: target.IP,
 		Count:    count,
+		Range:    radioRange,
 		Link:     link,
 	}
 	results, err := s.runtime.Ping(s.ctx, request)
@@ -226,8 +229,15 @@ func (s *SimulationService) Step(delta time.Duration) {
 		s.mu.Unlock()
 		return
 	}
+	changed := false
 	for i, node := range s.state.Nodes {
-		s.state.Nodes[i] = s.mobility.Step(node, s.state.World, s.state.Params, delta)
+		updated := s.mobility.Step(node, s.state.World, s.state.Params, delta)
+		changed = changed || updated.Pos != node.Pos
+		s.state.Nodes[i] = updated
+	}
+	if !changed {
+		s.mu.Unlock()
+		return
 	}
 	s.state.Links = s.calculateLinks(s.state.Nodes, s.state.Params)
 	snapshot := cloneState(s.state)

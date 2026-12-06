@@ -18,25 +18,21 @@ export function ViewerPage() {
   const world = useSimulationConfigStore((state) => state.world)
   const range = useSimulationConfigStore((state) => state.params.range)
   const ready = useSimulationConfigStore((state) => state.ready)
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+  const selectedNodeId = useNodeStore((state) => state.selectedId)
+  const selectStoredNode = useNodeStore((state) => state.selectNode)
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null)
   const [showLinks, setShowLinks] = useState(true)
   const nodes = useMemo(() => nodeOrder.map((id) => nodeMap[id]), [nodeMap, nodeOrder])
   const links = useMemo(() => getUniqueLinks(Object.values(linkMap)), [linkMap])
 
   useEffect(() => {
-    if (nodes.length === 0) {
-      setSelectedNodeId(null)
-    } else if (!selectedNodeId || !nodeMap[selectedNodeId]) {
-      setSelectedNodeId(nodes[0].id)
-    }
     if (selectedLinkId && !links.some((link) => link.id === selectedLinkId)) {
       setSelectedLinkId(null)
     }
-  }, [links, nodeMap, nodes, selectedLinkId, selectedNodeId])
+  }, [links, selectedLinkId])
 
   const selectNode = (id: string) => {
-    setSelectedNodeId(id)
+    selectStoredNode(id)
     setSelectedLinkId(null)
   }
 

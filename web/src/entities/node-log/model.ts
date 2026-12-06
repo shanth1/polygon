@@ -20,7 +20,15 @@ function signature(line: LogLine): string {
 }
 
 function limit(lines: LogEntry[]): LogEntry[] {
-  return lines.sort((left, right) => left.timestamp - right.timestamp).slice(-500)
+  return lines.slice(-500)
+}
+
+function insert(lines: LogEntry[], line: LogEntry): LogEntry[] {
+  const result = [...lines, line]
+  if (lines.length > 0 && lines[lines.length - 1].timestamp > line.timestamp) {
+    result.sort((left, right) => left.timestamp - right.timestamp)
+  }
+  return limit(result)
 }
 
 export const useNodeLogStore = create<NodeLogStore>((set) => ({
@@ -30,7 +38,7 @@ export const useNodeLogStore = create<NodeLogStore>((set) => ({
     set((state) => ({
       logs: {
         ...state.logs,
-        [line.nodeId]: limit([...(state.logs[line.nodeId] ?? []), { ...line, id: `live-${logSequence}` }]),
+        [line.nodeId]: insert(state.logs[line.nodeId] ?? [], { ...line, id: `live-${logSequence}` }),
       },
     }))
   },
@@ -48,7 +56,8 @@ export const useNodeLogStore = create<NodeLogStore>((set) => ({
         additions.push({ ...line, nodeId, id: `history-${key}-${occurrence}` })
       }
     })
-    return { logs: { ...state.logs, [nodeId]: limit([...current, ...additions]) } }
+    const merged = [...current, ...additions].sort((left, right) => left.timestamp - right.timestamp)
+    return { logs: { ...state.logs, [nodeId]: limit(merged) } }
   }),
   clearLogs: () => set({ logs: {} }),
 }))

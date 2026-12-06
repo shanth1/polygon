@@ -99,6 +99,7 @@ function ParameterControl({ definition, value, disabled, onCommit }: ParameterCo
 
 export function ChaosControls() {
   const params = useSimulationConfigStore((state) => state.params)
+  const world = useSimulationConfigStore((state) => state.world)
   const [pending, setPending] = useState<ParamKey | null>(null)
   const pendingRef = useRef<ParamKey | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -121,13 +122,15 @@ export function ChaosControls() {
     }
   }
 
+  const worldDiagonal = Math.ceil(Math.hypot(world.width, world.height))
+
   return (
     <div className={styles.wrapper}>
       <div className={styles.grid}>
         {definitions.map((definition) => (
           <ParameterControl
             key={definition.key}
-            definition={definition}
+            definition={definition.key === 'range' ? { ...definition, max: Math.max(definition.max, worldDiagonal) } : definition}
             value={params[definition.key]}
             disabled={pending !== null}
             onCommit={(value) => void updateParam(definition.key, value)}

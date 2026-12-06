@@ -58,7 +58,7 @@ All JSON field names use `camelCase`.
 - `POST /simulation/pause` -> `200 OK` `{ "status": "paused" }`
 - `POST /simulation/reset` -> `200 OK` `{ "status": "paused" }`
 - `PATCH /simulation/params` (body: partial `SimulationParams`) -> `200 OK` (returns updated `SimulationParams`)
-- `POST /nodes/{id}/ping` (body: `{ "targetIp": "10.10.0.2", "count": 3 }`) -> `202 Accepted` `{ "started": true }`
+- `POST /nodes/{id}/ping` (body: `{ "targetIp": "10.10.0.2", "count": 3 }`) -> `202 Accepted` `{ "started": true }`. Mock ping captures the selected link state for the whole batch and writes per-packet results plus a summary to the source node log.
 - `GET /nodes/{id}/logs` -> `200 OK` `{ "nodeId": "node-1", "lines": [{ "timestamp": 1700000000000, "stream": "stdout", "line": "..." }] }`
 
 ## WebSocket Messages (Server -> Client)
@@ -89,7 +89,7 @@ Envelope:
 {
   "nodeId": "node-1",
   "stream": "stdout",
-  "line": "64 bytes from 10.10.0.2: seq=0 ttl=64 time=28.4 ms"
+  "line": "PING #1 node-1->node-2 seq=1/3: delivered rtt=28ms"
 }
 ```
 - `status` payload: `{ "status": "running" }`

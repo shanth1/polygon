@@ -11,7 +11,7 @@ import (
 	"github.com/shanth1/polygon/core/internal/domain"
 )
 
-const clientBufferSize = 32
+const clientEventBufferSize = 128
 
 type Hub struct {
 	mu      sync.Mutex
@@ -22,10 +22,11 @@ type Hub struct {
 }
 
 type client struct {
-	conn   *websocket.Conn
-	send   chan []byte
-	ctx    context.Context
-	cancel context.CancelFunc
+	conn      *websocket.Conn
+	events    chan []byte
+	snapshots chan []byte
+	ctx       context.Context
+	cancel    context.CancelFunc
 }
 
 func NewHub() *Hub {
@@ -45,9 +46,28 @@ func (h *Hub) Publish(event domain.Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for subscriber := range h.clients {
+		if event.Type == domain.EventSnapshot {
+			select {
+			case subscriber.snapshots <- data:
+			default:
+				select {
+				case <-subscriber.snapshots:
+				default:
+				}
+				select {
+				case subscriber.snapshots <- data:
+				case <-subscriber.ctx.Done():
+				default:
+				}
+			}
+			continue
+		}
 		select {
-		case subscriber.send <- data:
+		case subscriber.events <- data:
+		case <-subscriber.ctx.Done():
 		default:
+			subscriber.cancel()
+			_ = subscriber.conn.CloseNow()
 		}
 	}
 }
@@ -59,7 +79,13 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, initial domain.Event
 	}
 	ctx, cancel := context.WithCancel(h.ctx)
 	stop := context.AfterFunc(r.Context(), cancel)
-	subscriber := &client{conn: conn, send: make(chan []byte, clientBufferSize), ctx: ctx, cancel: cancel}
+	subscriber := &client{
+		conn:      conn,
+		events:    make(chan []byte, clientEventBufferSize),
+		snapshots: make(chan []byte, 1),
+		ctx:       ctx,
+		cancel:    cancel,
+	}
 
 	h.mu.Lock()
 	h.clients[subscriber] = struct{}{}
@@ -75,17 +101,12 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, initial domain.Event
 		h.wg.Done()
 	}()
 
-	go h.writeLoop(subscriber)
+	var initialData []byte
 	envelope, err := toEnvelopeDTO(initial)
 	if err == nil {
-		if data, err := json.Marshal(envelope); err == nil {
-			select {
-			case subscriber.send <- data:
-			case <-ctx.Done():
-				return
-			}
-		}
+		initialData, _ = json.Marshal(envelope)
 	}
+	go h.writeLoop(subscriber, initialData)
 	for {
 		if _, _, err := conn.Read(ctx); err != nil {
 			return
@@ -104,20 +125,41 @@ func (h *Hub) Close() {
 	h.wg.Wait()
 }
 
-func (h *Hub) writeLoop(subscriber *client) {
+func (h *Hub) writeLoop(subscriber *client, initial []byte) {
+	if initial != nil && !h.write(subscriber, initial) {
+		return
+	}
 	for {
 		select {
-		case data := <-subscriber.send:
-			ctx, cancel := context.WithTimeout(subscriber.ctx, 5*time.Second)
-			err := subscriber.conn.Write(ctx, websocket.MessageText, data)
-			cancel()
-			if err != nil {
-				subscriber.cancel()
-				_ = subscriber.conn.CloseNow()
+		case data := <-subscriber.events:
+			if !h.write(subscriber, data) {
+				return
+			}
+			continue
+		default:
+		}
+		select {
+		case data := <-subscriber.events:
+			if !h.write(subscriber, data) {
+				return
+			}
+		case data := <-subscriber.snapshots:
+			if !h.write(subscriber, data) {
 				return
 			}
 		case <-subscriber.ctx.Done():
 			return
 		}
 	}
+}
+
+func (h *Hub) write(subscriber *client, data []byte) bool {
+	ctx, cancel := context.WithTimeout(subscriber.ctx, 5*time.Second)
+	defer cancel()
+	if err := subscriber.conn.Write(ctx, websocket.MessageText, data); err != nil {
+		subscriber.cancel()
+		_ = subscriber.conn.CloseNow()
+		return false
+	}
+	return true
 }

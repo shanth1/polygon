@@ -15,15 +15,16 @@ import (
 const logHistoryLimit = 500
 
 type Runtime struct {
-	mu      sync.RWMutex
-	wg      sync.WaitGroup
-	events  ports.EventSink
-	nodes   map[domain.NodeID]domain.Node
-	logs    map[domain.NodeID][]domain.LogLine
-	ctx     context.Context
-	cancel  context.CancelFunc
-	running bool
-	rng     *rand.Rand
+	mu           sync.RWMutex
+	wg           sync.WaitGroup
+	events       ports.EventSink
+	nodes        map[domain.NodeID]domain.Node
+	logs         map[domain.NodeID][]domain.LogLine
+	ctx          context.Context
+	cancel       context.CancelFunc
+	running      bool
+	pingSequence uint64
+	rng          *rand.Rand
 }
 
 func NewRuntime(events ports.EventSink, seed int64) *Runtime {
@@ -44,6 +45,7 @@ func (r *Runtime) Start(ctx context.Context, nodes []domain.Node, subnet string)
 	r.ctx, r.cancel = context.WithCancel(context.Background())
 	r.nodes = make(map[domain.NodeID]domain.Node, len(nodes))
 	r.logs = make(map[domain.NodeID][]domain.LogLine, len(nodes))
+	r.pingSequence = 0
 	for _, node := range nodes {
 		r.nodes[node.ID] = node
 		r.logs[node.ID] = nil
@@ -77,6 +79,8 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 	}
 	pingCtx, cancel := context.WithCancel(r.ctx)
 	stop := context.AfterFunc(ctx, cancel)
+	r.pingSequence++
+	pingID := r.pingSequence
 	r.wg.Add(1)
 	r.mu.Unlock()
 
@@ -86,7 +90,14 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 		defer close(results)
 		defer cancel()
 		defer stop()
-		r.emitLog(request.SourceID, "stdout", fmt.Sprintf("PING %s (%s) 56(84) bytes of data.", request.TargetIP, request.TargetIP))
+		r.emitLog(request.SourceID, "stdout", fmt.Sprintf(
+			"PING #%d %s (%s) -> %s (%s): count=%d distance=%.1fu range=%.1fu loss=%.1f%%",
+			pingID, request.SourceID, request.SourceIP, request.TargetID, request.TargetIP,
+			request.Count, request.Link.Distance, request.Range, request.Link.Loss*100,
+		))
+		deliveredCount := 0
+		droppedCount := 0
+		unreachableCount := 0
 		for sequence := 0; sequence < request.Count; sequence++ {
 			delivered := request.Link.Reachable && r.randomFloat() >= request.Link.Loss
 			if !sleep(pingCtx, time.Duration(request.Link.DelayMs)*time.Millisecond) {
@@ -98,14 +109,29 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 			case <-pingCtx.Done():
 				return
 			}
+			prefix := fmt.Sprintf("PING #%d %s->%s seq=%d/%d", pingID, request.SourceID, request.TargetID, sequence+1, request.Count)
 			if delivered {
-				r.emitLog(request.SourceID, "stdout", fmt.Sprintf("64 bytes from %s: seq=%d ttl=64 time=%d ms", request.TargetIP, sequence, request.Link.DelayMs))
+				deliveredCount++
+				r.emitLog(request.SourceID, "stdout", fmt.Sprintf("%s: delivered rtt=%dms", prefix, request.Link.DelayMs))
 			} else if request.Link.Reachable {
-				r.emitLog(request.SourceID, "stdout", fmt.Sprintf("ping: seq=%d timeout", sequence))
+				droppedCount++
+				r.emitLog(request.SourceID, "stderr", fmt.Sprintf("%s: dropped by packet loss", prefix))
 			} else {
-				r.emitLog(request.SourceID, "stderr", "ping: connect: Destination Host Unreachable")
+				unreachableCount++
+				r.emitLog(request.SourceID, "stderr", fmt.Sprintf(
+					"%s: unreachable distance=%.1fu exceeds range=%.1fu",
+					prefix, request.Link.Distance, request.Range,
+				))
 			}
 		}
+		stream := "stdout"
+		if deliveredCount != request.Count {
+			stream = "stderr"
+		}
+		r.emitLog(request.SourceID, stream, fmt.Sprintf(
+			"PING #%d %s->%s complete: sent=%d delivered=%d dropped=%d unreachable=%d",
+			pingID, request.SourceID, request.TargetID, request.Count, deliveredCount, droppedCount, unreachableCount,
+		))
 	}()
 	return results, nil
 }

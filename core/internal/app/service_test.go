@@ -110,6 +110,33 @@ func TestSimulationServiceLifecycle(t *testing.T) {
 	}
 }
 
+func TestSimulationServiceStationaryStepDoesNotPublishSnapshots(t *testing.T) {
+	sink := newRecordingSink()
+	scenario := testScenario()
+	scenario.Mobility.Speed = 0
+	service, err := NewSimulationService(scenario, &fakeRuntime{}, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Bootstrap(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	initial := service.State()
+	service.Start()
+	sink.mu.Lock()
+	eventCount := len(sink.events)
+	sink.mu.Unlock()
+	service.Step(time.Second)
+	if !reflect.DeepEqual(service.State().Nodes, initial.Nodes) {
+		t.Fatal("stationary nodes moved")
+	}
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if len(sink.events) != eventCount {
+		t.Fatal("stationary step published redundant telemetry")
+	}
+}
+
 func TestSimulationServicePingPublishesPackets(t *testing.T) {
 	sink := newRecordingSink()
 	service, err := NewSimulationService(testScenario(), &fakeRuntime{}, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)

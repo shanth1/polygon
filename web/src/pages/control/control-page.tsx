@@ -46,7 +46,7 @@ export function ControlPage() {
       </section>
       <section className={styles.card}>
         <div className={styles.cardHeading}>
-          <div><span className={styles.sectionIndex}>03</span><div><h2>Interactive ping</h2><p>Send real ICMP diagnostics between two running workloads.</p></div></div>
+          <div><span className={styles.sectionIndex}>03</span><div><h2>Simulated ping</h2><p>Run mock ICMP diagnostics against the current radio topology.</p></div></div>
         </div>
         <PingNode />
       </section>
