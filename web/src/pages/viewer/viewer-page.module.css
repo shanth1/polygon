@@ -1,5 +1,9 @@
 .page {
   display: grid;
+  width: 100%;
+  min-height: 560px;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 24px;
 }
 
@@ -62,13 +66,17 @@
 
 .layout {
   display: grid;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr) 350px;
   align-items: stretch;
   gap: 18px;
 }
 
 .viewportCard {
+  display: flex;
   min-width: 0;
+  min-height: 0;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -83,6 +91,12 @@
 }
 
 @media (max-width: 1120px) {
+  .page {
+    min-height: 100%;
+    flex: none;
+    grid-template-rows: auto auto;
+  }
+
   .layout {
     grid-template-columns: 1fr;
   }

@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import { useSimulationConfigStore } from '@/entities/simulation-config'
 import { ViewModeSwitch } from '@/features/view-mode-switch'
 import { Badge } from '@/shared/ui'
@@ -8,9 +8,10 @@ export function AppLayout() {
   const status = useSimulationConfigStore((state) => state.status)
   const connection = useSimulationConfigStore((state) => state.connection)
   const error = useSimulationConfigStore((state) => state.error)
+  const viewer = useMatch('/control') === null
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${viewer ? styles.viewerShell : ''}`}>
       <header className={styles.header}>
         <NavLink to="/" className={styles.brand} aria-label="Polygon viewer">
           <span className={styles.mark}>P</span>
@@ -28,7 +29,7 @@ export function AppLayout() {
         </div>
       </header>
       {error && <div className={styles.error} role="alert">{error}</div>}
-      <main className={styles.main}><Outlet /></main>
+      <main className={`${styles.main} ${viewer ? styles.viewerMain : ''}`}><Outlet /></main>
       <footer className={styles.footer}><span>POLYGON / MVP</span><span>MOCK RUNTIME · SIMULATED ICMP · VIRTUAL MEDIUM</span></footer>
     </div>
   )

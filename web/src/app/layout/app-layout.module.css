@@ -4,6 +4,12 @@
   flex-direction: column;
 }
 
+.viewerShell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .header {
   position: sticky;
   top: 0;
@@ -103,6 +109,12 @@
   padding: 26px 28px 32px;
 }
 
+.viewerMain {
+  display: flex;
+  min-height: 0;
+  overflow: auto;
+}
+
 .error {
   padding: 8px 28px;
   border-bottom: 1px solid var(--danger-border);
@@ -110,6 +122,12 @@
   background: var(--danger-surface);
   font-size: 12px;
   text-align: center;
+}
+
+.viewerShell .header,
+.viewerShell .error,
+.viewerShell .footer {
+  flex-shrink: 0;
 }
 
 .footer {

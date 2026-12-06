@@ -46,8 +46,7 @@
 }
 
 .output {
-  min-height: 220px;
-  max-height: 340px;
+  min-height: 120px;
   flex: 1;
   overflow: auto;
   padding: 10px;
