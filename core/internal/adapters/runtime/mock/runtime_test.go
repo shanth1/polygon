@@ -30,7 +30,6 @@ func TestRuntimePingAndLogs(t *testing.T) {
 	}
 	results, err := runtime.Ping(context.Background(), domain.PingRequest{
 		SourceID: "node-1",
-		SourceIP: "10.10.0.1",
 		TargetID: "node-2",
 		TargetIP: "10.10.0.2",
 		Count:    2,
@@ -54,15 +53,15 @@ func TestRuntimePingAndLogs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines) != 4 {
+	if len(lines) != 3 {
 		t.Fatalf("got %d log lines: %+v", len(lines), lines)
 	}
-	if !strings.Contains(lines[0].Line, "node-1 (10.10.0.1) -> node-2 (10.10.0.2)") || !strings.Contains(lines[3].Line, "delivered=2 dropped=0 unreachable=0") {
+	if lines[0].Kind != domain.LogKindResult || lines[2].Kind != domain.LogKindSummary || !strings.Contains(lines[0].Line, "node-1->node-2 seq=1/2") || !strings.Contains(lines[2].Line, "delivered=2 dropped=0 unreachable=0") {
 		t.Fatalf("unclear successful ping logs: %+v", lines)
 	}
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
-	if len(sink.events) != 4 {
+	if len(sink.events) != 3 {
 		t.Fatalf("got %d events", len(sink.events))
 	}
 }
@@ -100,7 +99,6 @@ func TestRuntimePingFailureLogs(t *testing.T) {
 			}
 			results, err := runtime.Ping(context.Background(), domain.PingRequest{
 				SourceID: "node-1",
-				SourceIP: "10.10.0.1",
 				TargetID: "node-2",
 				TargetIP: "10.10.0.2",
 				Count:    1,
@@ -119,7 +117,7 @@ func TestRuntimePingFailureLogs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(lines) != 3 || !strings.Contains(lines[1].Line, test.expected) || !strings.Contains(lines[2].Line, "complete: sent=1 delivered=0") {
+			if len(lines) != 2 || !strings.Contains(lines[0].Line, test.expected) || !strings.Contains(lines[1].Line, "complete: sent=1 delivered=0") {
 				t.Fatalf("unclear failed ping logs: %+v", lines)
 			}
 		})

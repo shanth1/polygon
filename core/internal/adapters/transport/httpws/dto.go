@@ -76,12 +76,14 @@ type packetDTO struct {
 
 type logDTO struct {
 	NodeID string `json:"nodeId"`
+	Kind   string `json:"kind"`
 	Stream string `json:"stream"`
 	Line   string `json:"line"`
 }
 
 type logLineDTO struct {
 	Timestamp int64  `json:"timestamp"`
+	Kind      string `json:"kind"`
 	Stream    string `json:"stream"`
 	Line      string `json:"line"`
 }
@@ -189,7 +191,7 @@ func toEnvelopeDTO(event domain.Event) (envelopeDTO, error) {
 		if !ok {
 			return envelopeDTO{}, fmt.Errorf("invalid log payload %T", event.Payload)
 		}
-		envelope.Payload = logDTO{NodeID: string(payload.NodeID), Stream: payload.Stream, Line: payload.Line}
+		envelope.Payload = logDTO{NodeID: string(payload.NodeID), Kind: string(payload.Kind), Stream: payload.Stream, Line: payload.Line}
 	case domain.EventStatus:
 		payload, ok := event.Payload.(domain.StatusEvent)
 		if !ok {

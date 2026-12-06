@@ -20,14 +20,24 @@ type PacketEvent struct {
 	DelayMs   int
 }
 
+type LogKind string
+
+const (
+	LogKindOutput  LogKind = "output"
+	LogKindResult  LogKind = "result"
+	LogKindSummary LogKind = "summary"
+)
+
 type LogLine struct {
 	Timestamp int64
+	Kind      LogKind
 	Stream    string
 	Line      string
 }
 
 type LogEvent struct {
 	NodeID NodeID
+	Kind   LogKind
 	Stream string
 	Line   string
 }
@@ -49,7 +59,6 @@ type Event struct {
 
 type PingRequest struct {
 	SourceID NodeID
-	SourceIP string
 	TargetID NodeID
 	TargetIP string
 	Count    int

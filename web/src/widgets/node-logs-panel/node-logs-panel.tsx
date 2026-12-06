@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type UIEvent } from 'react'
-import { useNodeLogStore } from '@/entities/node-log'
+import { useNodeLogStore, type LogEntry } from '@/entities/node-log'
 import type { NodeEntity } from '@/entities/node'
 import { getNodeLogs } from '@/shared/api'
 import { getErrorMessage } from '@/shared/lib'
@@ -13,6 +13,23 @@ interface NodeLogsPanelProps {
 function formatTime(timestamp: number): string {
   const date = new Date(timestamp)
   return `${date.toLocaleTimeString('en-GB', { hour12: false })}.${String(date.getMilliseconds()).padStart(3, '0')}`
+}
+
+function logTag(line: LogEntry): string {
+  if (line.kind === 'result') {
+    return line.stream === 'stderr' ? 'FAIL' : 'OK'
+  }
+  if (line.kind === 'summary') {
+    return 'SUM'
+  }
+  return line.stream === 'stderr' ? 'ERR' : 'OUT'
+}
+
+function logTagClass(line: LogEntry): string {
+  if (line.kind === 'summary') {
+    return styles.summary
+  }
+  return line.stream === 'stderr' ? styles.stderr : styles.stream
 }
 
 export function NodeLogsPanel({ node }: NodeLogsPanelProps) {
@@ -76,11 +93,11 @@ export function NodeLogsPanel({ node }: NodeLogsPanelProps) {
       {node && <div className={styles.node}><span>{node.ip}</span><span>{node.status}</span></div>}
       <div ref={outputRef} className={styles.output} role="log" onScroll={scroll}>
         {!node && <p className={styles.placeholder}>Select a node on the canvas to view its live output.</p>}
-        {node && (lines?.length ?? 0) === 0 && !loading && <p className={styles.placeholder}>No log lines yet. Run a ping from the Control Panel.</p>}
+        {node && (lines?.length ?? 0) === 0 && !loading && <p className={styles.placeholder}>No output yet. Ping diagnostics are written only to the source node log.</p>}
         {lines?.map((line) => (
           <div key={line.id} className={styles.line}>
             <time>{formatTime(line.timestamp)}</time>
-            <span className={line.stream === 'stderr' ? styles.stderr : styles.stream}>{line.stream === 'stderr' ? 'ERR' : 'OUT'}</span>
+            <span className={logTagClass(line)}>{logTag(line)}</span>
             <code>{line.line}</code>
           </div>
         ))}

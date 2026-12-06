@@ -31,7 +31,7 @@ func TestPublishCoalescesSnapshotsWithoutDroppingEvents(t *testing.T) {
 	hub.Publish(domain.Event{
 		Type:      domain.EventLog,
 		Timestamp: 3,
-		Payload:   domain.LogEvent{NodeID: "node-1", Stream: "stdout", Line: "diagnostic"},
+		Payload:   domain.LogEvent{NodeID: "node-1", Kind: domain.LogKindOutput, Stream: "stdout", Line: "diagnostic"},
 	})
 
 	first := <-subscriber.snapshots

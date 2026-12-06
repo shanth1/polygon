@@ -188,7 +188,6 @@ func (s *SimulationService) Ping(sourceID domain.NodeID, targetIP string, count 
 
 	request := domain.PingRequest{
 		SourceID: source.ID,
-		SourceIP: source.IP,
 		TargetID: target.ID,
 		TargetIP: target.IP,
 		Count:    count,

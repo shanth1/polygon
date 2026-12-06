@@ -6,6 +6,7 @@ import { useSimulationConfigStore } from '@/entities/simulation-config'
 import { pingNode } from '@/shared/api'
 import { getErrorMessage } from '@/shared/lib'
 import { Badge, Button } from '@/shared/ui'
+import { usePingNodeSettings } from './model'
 import styles from './ping-node.module.css'
 
 export function PingNode() {
@@ -13,9 +14,10 @@ export function PingNode() {
   const order = useNodeStore((state) => state.order)
   const selectNode = useNodeStore((state) => state.selectNode)
   const range = useSimulationConfigStore((state) => state.params.range)
-  const [sourceId, setSourceId] = useState('')
-  const [targetIp, setTargetIp] = useState('')
-  const [count, setCount] = useState(3)
+  const sourceId = usePingNodeSettings((state) => state.sourceId)
+  const targetIp = usePingNodeSettings((state) => state.targetIp)
+  const count = usePingNodeSettings((state) => state.count)
+  const updateSettings = usePingNodeSettings((state) => state.update)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [lastRunSource, setLastRunSource] = useState<string | null>(null)
@@ -25,12 +27,12 @@ export function PingNode() {
 
   useEffect(() => {
     if (!nodes[sourceId]) {
-      setSourceId(order[0] ?? '')
+      updateSettings({ sourceId: order[0] ?? '' })
     }
     if (!order.some((id) => nodes[id].ip === targetIp && id !== sourceId)) {
-      setTargetIp(nodes[order.find((id) => id !== sourceId) ?? '']?.ip ?? '')
+      updateSettings({ targetIp: nodes[order.find((id) => id !== sourceId) ?? '']?.ip ?? '' })
     }
-  }, [nodes, order, sourceId, targetIp])
+  }, [nodes, order, sourceId, targetIp, updateSettings])
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -66,19 +68,19 @@ export function PingNode() {
     <form className={styles.form} onSubmit={(event) => void submit(event)}>
       <label className={styles.field}>
         <span>Source node</span>
-        <select value={sourceId} disabled={pending || order.length === 0} onChange={(event) => setSourceId(event.target.value)}>
+        <select value={sourceId} disabled={pending || order.length === 0} onChange={(event) => updateSettings({ sourceId: event.target.value })}>
           {order.map((id) => <option key={id} value={id}>{id} · {nodes[id].ip}</option>)}
         </select>
       </label>
       <label className={styles.field}>
         <span>Target node</span>
-        <select value={targetIp} disabled={pending || order.length < 2} onChange={(event) => setTargetIp(event.target.value)}>
+        <select value={targetIp} disabled={pending || order.length < 2} onChange={(event) => updateSettings({ targetIp: event.target.value })}>
           {order.filter((id) => id !== sourceId).map((id) => <option key={id} value={nodes[id].ip}>{id} · {nodes[id].ip}</option>)}
         </select>
       </label>
       <label className={styles.field}>
         <span>Packets</span>
-        <input type="number" min={1} max={20} step={1} value={count} disabled={pending} onChange={(event) => setCount(event.currentTarget.valueAsNumber)} />
+        <input type="number" min={1} max={20} step={1} value={count} disabled={pending} onChange={(event) => updateSettings({ count: event.currentTarget.valueAsNumber })} />
       </label>
       <Button type="submit" variant="primary" disabled={pending || !sourceId || !targetId}>
         {pending ? 'Starting…' : 'Run ping'}

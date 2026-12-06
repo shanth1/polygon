@@ -1,4 +1,4 @@
-import type { LinkState, NodeState, PacketPayload, SimulationEvent, SimulationParams, SimulationState, SimulationStatus } from './contracts'
+import type { LinkState, LogKind, NodeState, PacketPayload, SimulationEvent, SimulationParams, SimulationState, SimulationStatus } from './contracts'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -14,6 +14,10 @@ function isString(value: unknown): value is string {
 
 function isStatus(value: unknown): value is SimulationStatus {
   return value === 'running' || value === 'paused'
+}
+
+function isLogKind(value: unknown): value is LogKind {
+  return value === 'output' || value === 'result' || value === 'summary'
 }
 
 function isParams(value: unknown): value is SimulationParams {
@@ -81,11 +85,11 @@ export function parseSimulationEvent(value: unknown): SimulationEvent | null {
   if (value.type === 'packet' && isPacket(value.payload)) {
     return { type: value.type, timestamp: value.timestamp, payload: value.payload }
   }
-  if (value.type === 'log' && isRecord(value.payload) && isString(value.payload.nodeId) && isString(value.payload.stream) && isString(value.payload.line)) {
+  if (value.type === 'log' && isRecord(value.payload) && isString(value.payload.nodeId) && isLogKind(value.payload.kind) && isString(value.payload.stream) && isString(value.payload.line)) {
     return {
       type: value.type,
       timestamp: value.timestamp,
-      payload: { nodeId: value.payload.nodeId, stream: value.payload.stream, line: value.payload.line },
+      payload: { nodeId: value.payload.nodeId, kind: value.payload.kind, stream: value.payload.stream, line: value.payload.line },
     }
   }
   if (value.type === 'status' && isRecord(value.payload) && isStatus(value.payload.status)) {

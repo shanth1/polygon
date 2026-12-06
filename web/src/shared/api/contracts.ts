@@ -56,14 +56,18 @@ export interface PacketPayload {
   delayMs: number
 }
 
+export type LogKind = 'output' | 'result' | 'summary'
+
 export interface LogPayload {
   nodeId: string
+  kind: LogKind
   stream: string
   line: string
 }
 
 export interface LogLine {
   timestamp: number
+  kind: LogKind
   stream: string
   line: string
 }

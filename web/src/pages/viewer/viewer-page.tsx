@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { getUniqueLinks, useLinkStore } from '@/entities/link'
 import { useNodeStore } from '@/entities/node'
 import { usePacketStore } from '@/entities/packet-event'
@@ -20,16 +20,12 @@ export function ViewerPage() {
   const ready = useSimulationConfigStore((state) => state.ready)
   const selectedNodeId = useNodeStore((state) => state.selectedId)
   const selectStoredNode = useNodeStore((state) => state.selectNode)
-  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null)
-  const [showLinks, setShowLinks] = useState(true)
+  const selectedLinkId = useLinkStore((state) => state.selectedId)
+  const setSelectedLinkId = useLinkStore((state) => state.selectLink)
+  const showLinks = useLinkStore((state) => state.overlayVisible)
+  const setShowLinks = useLinkStore((state) => state.setOverlayVisible)
   const nodes = useMemo(() => nodeOrder.map((id) => nodeMap[id]), [nodeMap, nodeOrder])
   const links = useMemo(() => getUniqueLinks(Object.values(linkMap)), [linkMap])
-
-  useEffect(() => {
-    if (selectedLinkId && !links.some((link) => link.id === selectedLinkId)) {
-      setSelectedLinkId(null)
-    }
-  }, [links, selectedLinkId])
 
   const selectNode = (id: string) => {
     selectStoredNode(id)

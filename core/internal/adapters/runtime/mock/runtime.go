@@ -90,11 +90,6 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 		defer close(results)
 		defer cancel()
 		defer stop()
-		r.emitLog(request.SourceID, "stdout", fmt.Sprintf(
-			"PING #%d %s (%s) -> %s (%s): count=%d distance=%.1fu range=%.1fu loss=%.1f%%",
-			pingID, request.SourceID, request.SourceIP, request.TargetID, request.TargetIP,
-			request.Count, request.Link.Distance, request.Range, request.Link.Loss*100,
-		))
 		deliveredCount := 0
 		droppedCount := 0
 		unreachableCount := 0
@@ -112,13 +107,13 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 			prefix := fmt.Sprintf("PING #%d %s->%s seq=%d/%d", pingID, request.SourceID, request.TargetID, sequence+1, request.Count)
 			if delivered {
 				deliveredCount++
-				r.emitLog(request.SourceID, "stdout", fmt.Sprintf("%s: delivered rtt=%dms", prefix, request.Link.DelayMs))
+				r.emitLog(request.SourceID, domain.LogKindResult, "stdout", fmt.Sprintf("%s: delivered rtt=%dms", prefix, request.Link.DelayMs))
 			} else if request.Link.Reachable {
 				droppedCount++
-				r.emitLog(request.SourceID, "stderr", fmt.Sprintf("%s: dropped by packet loss", prefix))
+				r.emitLog(request.SourceID, domain.LogKindResult, "stderr", fmt.Sprintf("%s: dropped by packet loss", prefix))
 			} else {
 				unreachableCount++
-				r.emitLog(request.SourceID, "stderr", fmt.Sprintf(
+				r.emitLog(request.SourceID, domain.LogKindResult, "stderr", fmt.Sprintf(
 					"%s: unreachable distance=%.1fu exceeds range=%.1fu",
 					prefix, request.Link.Distance, request.Range,
 				))
@@ -128,9 +123,10 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 		if deliveredCount != request.Count {
 			stream = "stderr"
 		}
-		r.emitLog(request.SourceID, stream, fmt.Sprintf(
-			"PING #%d %s->%s complete: sent=%d delivered=%d dropped=%d unreachable=%d",
+		r.emitLog(request.SourceID, domain.LogKindSummary, stream, fmt.Sprintf(
+			"PING #%d %s->%s complete: sent=%d delivered=%d dropped=%d unreachable=%d distance=%.1fu range=%.1fu loss=%.1f%%",
 			pingID, request.SourceID, request.TargetID, request.Count, deliveredCount, droppedCount, unreachableCount,
+			request.Link.Distance, request.Range, request.Link.Loss*100,
 		))
 	}()
 	return results, nil
@@ -152,8 +148,8 @@ func (r *Runtime) randomFloat() float64 {
 	return r.rng.Float64()
 }
 
-func (r *Runtime) emitLog(nodeID domain.NodeID, stream, line string) {
-	entry := domain.LogLine{Timestamp: time.Now().UnixMilli(), Stream: stream, Line: line}
+func (r *Runtime) emitLog(nodeID domain.NodeID, kind domain.LogKind, stream, line string) {
+	entry := domain.LogLine{Timestamp: time.Now().UnixMilli(), Kind: kind, Stream: stream, Line: line}
 	r.mu.Lock()
 	lines := append(r.logs[nodeID], entry)
 	if len(lines) > logHistoryLimit {
@@ -164,7 +160,7 @@ func (r *Runtime) emitLog(nodeID domain.NodeID, stream, line string) {
 	r.events.Publish(domain.Event{
 		Type:      domain.EventLog,
 		Timestamp: entry.Timestamp,
-		Payload:   domain.LogEvent{NodeID: nodeID, Stream: stream, Line: line},
+		Payload:   domain.LogEvent{NodeID: nodeID, Kind: kind, Stream: stream, Line: line},
 	})
 }
 

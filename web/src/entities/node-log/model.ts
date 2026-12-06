@@ -16,7 +16,7 @@ interface NodeLogStore {
 let logSequence = 0
 
 function signature(line: LogLine): string {
-  return `${line.timestamp}:${line.stream}:${line.line}`
+  return `${line.timestamp}:${line.kind}:${line.stream}:${line.line}`
 }
 
 function limit(lines: LogEntry[]): LogEntry[] {

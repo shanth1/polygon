@@ -85,6 +85,10 @@
   color: var(--danger);
 }
 
+.summary {
+  color: var(--text-primary);
+}
+
 .line code {
   overflow-wrap: anywhere;
   color: var(--text-secondary);

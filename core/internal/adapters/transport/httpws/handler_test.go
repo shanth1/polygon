@@ -79,7 +79,7 @@ func TestHTTPContract(t *testing.T) {
 		t.Fatalf("unexpected ping status: %d", response.StatusCode)
 	}
 	_ = response.Body.Close()
-	waitForLogs(t, server.URL, 3)
+	waitForLogs(t, server.URL, 2)
 
 	response = request(t, http.MethodPost, server.URL+"/api/v1/simulation/reset", nil)
 	if response.StatusCode != http.StatusOK {

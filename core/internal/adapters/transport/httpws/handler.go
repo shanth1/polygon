@@ -86,7 +86,7 @@ func (h *Handler) logs(w http.ResponseWriter, r *http.Request) {
 	}
 	result := logsDTO{NodeID: string(nodeID), Lines: make([]logLineDTO, len(lines))}
 	for i, line := range lines {
-		result.Lines[i] = logLineDTO{Timestamp: line.Timestamp, Stream: line.Stream, Line: line.Line}
+		result.Lines[i] = logLineDTO{Timestamp: line.Timestamp, Kind: string(line.Kind), Stream: line.Stream, Line: line.Line}
 	}
 	writeJSON(w, http.StatusOK, result)
 }
