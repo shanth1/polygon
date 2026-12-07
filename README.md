@@ -10,64 +10,59 @@ Polygon запускает обычные Linux-контейнеры без Dock
 
 ## Быстрый запуск
 
-### Mock
+Один раз установи зависимости Web:
 
 ```bash
-make run ADDR=:8080
+cd web && yarn install
 ```
 
-Mock создаёт виртуальные узлы и имитирует ping без Docker. Этот режим работает нативно на macOS.
+### Docker-режим
 
-### Docker
+В первом терминале запусти **Core в Docker-режиме**:
 
 ```bash
-make docker-up
+make docker-up PORT=18080
 ```
 
-Команда собирает `polygon-core:latest` и `polygon-demo-node:latest`, затем запускает Core в Linux-контейнере. Создаются реальные workload-контейнеры из образа, указанного в `nodes.image`.
-
-Core запускается с `--privileged`, `--pid=host` и доступом к Docker socket: это необходимо для входа в network namespace sibling-контейнеров и создания TAP. Запускайте режим только в доверенном локальном окружении. Остановка Core по `Ctrl+C` закрывает TAP и удаляет созданные контейнеры.
-
-Другой сценарий или HTTP-порт:
+Во втором запусти Web с прокси на тот же порт:
 
 ```bash
-make docker-up CONFIG=configs/my-scenario.yaml PORT=8081
+make web PORT=18080
 ```
 
-Для повторного запуска без пересборки:
+`docker-up` собирает `polygon-core:latest` и `polygon-demo-node:latest`, затем запускает backend в Linux-контейнере и создаёт реальные workload-контейнеры из `nodes.image`. Для повторного запуска без пересборки используй `make docker-run PORT=18080`.
+
+Core требует `--privileged`, `--pid=host` и Docker socket для работы с network namespace и TAP. Используй это только в доверенном локальном окружении. `Ctrl+C` закрывает TAP и удаляет созданные контейнеры.
+
+### Mock-режим
+
+Mock работает нативно на macOS, создаёт виртуальные узлы и имитирует ping без Docker:
 
 ```bash
-make docker-run
+make run PORT=8080
 ```
-
-### Web
 
 Во втором терминале:
 
 ```bash
-cd web
-yarn install
-yarn dev
+make web PORT=8080
 ```
 
-Открыть:
+### Адреса и порты
 
-- симуляцию: http://localhost:5173/
-- панель управления: http://localhost:5173/control
+- Web: http://localhost:5173/
+- Панель управления: http://localhost:5173/control
+- Core API: `http://localhost:<PORT>/api/v1`
 
-Если Core слушает не на `:8080`:
-
-```bash
-POLYGON_CORE_URL=http://localhost:8081 yarn dev
-```
+`PORT` — внешний порт Core на хосте, по умолчанию `8080`. Если он занят, выбери свободный, например `18080`, и передай **одинаковое значение обеим командам**. `make web` сам настраивает HTTP- и WebSocket-прокси Vite; браузер обращается только к Vite на `5173` и не должен знать внутренний адрес Core. Внутри Docker Core всегда слушает `8080`, наружу пробрасывается выбранный `PORT`.
 
 ## Сценарий
 
 Настройки по умолчанию: `configs/scenario.example.yaml`. Образ из `nodes.image` должен существовать локально; Core не скачивает его автоматически. Для диагностического ping в образе нужна команда `ping`.
 
 ```bash
-make run CONFIG=configs/my-scenario.yaml ADDR=:8080
-make docker-run CONFIG=configs/my-scenario.yaml PORT=8080
+make run CONFIG=configs/my-scenario.yaml PORT=8080
+make docker-run CONFIG=configs/my-scenario.yaml PORT=18080
 ```
 
 Контейнер получает `POLYGON_NODE_ID`, `POLYGON_NODE_IP`, `POLYGON_SUBNET` и `POLYGON_PEERS`. Workload стартует до настройки `eth0`, поэтому приложение, использующее сеть сразу при запуске, должно ожидать появления интерфейса.

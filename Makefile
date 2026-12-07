@@ -2,25 +2,29 @@
 
 GO ?= go
 DOCKER ?= docker
+YARN ?= yarn
 CORE_DIR := core
+WEB_DIR := web
 BINARY := bin/polygon
 LINUX_BINARY := bin/polygon-linux
 CONFIG ?= configs/scenario.example.yaml
-ADDR ?= :8080
-MODE ?= mock
 PORT ?= 8080
+ADDR ?= :$(PORT)
+CORE_URL ?= http://localhost:$(PORT)
+MODE ?= mock
 GOARCH ?= $(shell $(GO) env GOARCH)
 CORE_IMAGE ?= polygon-core:latest
 NODE_IMAGE ?= polygon-demo-node:latest
 CORE_CONTAINER ?= polygon-core
 
-.PHONY: help run build build-linux test test-race vet check fmt tidy docker-build core-image demo-image docker-run docker-up clean
+.PHONY: help run web build build-linux test test-race vet check fmt tidy docker-build core-image demo-image docker-run docker-up clean
 
 help:
 	@printf '%s\n' \
 		'Polygon development commands' \
 		'' \
 		'make run           Run Polygon Core natively in mock mode' \
+		'make web           Run Vite with the matching Core proxy' \
 		'make build         Build bin/polygon' \
 		'make build-linux   Cross-build the Linux Core binary' \
 		'make test          Run Core unit and integration tests' \
@@ -34,11 +38,16 @@ help:
 		'make docker-run    Run Docker mode using existing images' \
 		'make clean         Remove Polygon binaries' \
 		'' \
-		'Native overrides: ADDR=:9090 MODE=mock CONFIG=configs/scenario.example.yaml' \
-		'Docker overrides: PORT=8081 CONFIG=configs/scenario.example.yaml'
+		'Use the same PORT for Core and Web, for example:' \
+		'  make docker-up PORT=18080' \
+		'  make web PORT=18080' \
+		'Additional overrides: MODE=mock CONFIG=configs/scenario.example.yaml CORE_URL=http://localhost:18080'
 
 run:
 	cd $(CORE_DIR) && $(GO) run ./cmd/polygon --mode=$(MODE) --config=../$(CONFIG) --addr=$(ADDR)
+
+web:
+	cd $(WEB_DIR) && POLYGON_CORE_URL=$(CORE_URL) $(YARN) dev
 
 build:
 	mkdir -p $(dir $(BINARY))
