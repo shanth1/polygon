@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +21,11 @@ type Topology interface {
 	State() domain.State
 }
 
+type attachment struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
 type Ether struct {
 	medium   ports.MediumAdapter
 	topology Topology
@@ -27,8 +33,8 @@ type Ether struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	mu       sync.Mutex
-	wg       sync.WaitGroup
-	attached map[domain.NodeID]context.CancelFunc
+	attached map[domain.NodeID]*attachment
+	closed   bool
 	rng      *rand.Rand
 }
 
@@ -40,13 +46,17 @@ func NewEther(ctx context.Context, medium ports.MediumAdapter, topology Topology
 		events:   events,
 		ctx:      etherCtx,
 		cancel:   cancel,
-		attached: make(map[domain.NodeID]context.CancelFunc),
+		attached: make(map[domain.NodeID]*attachment),
 		rng:      rand.New(rand.NewSource(seed)),
 	}
 }
 
 func (e *Ether) Attach(ctx context.Context, node domain.Node) error {
 	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return errors.New("ether is closed")
+	}
 	if _, exists := e.attached[node.ID]; exists {
 		e.mu.Unlock()
 		return errors.New("node is already attached")
@@ -57,40 +67,68 @@ func (e *Ether) Attach(ctx context.Context, node domain.Node) error {
 	}
 
 	readCtx, cancel := context.WithCancel(e.ctx)
+	current := &attachment{cancel: cancel, done: make(chan struct{})}
 	e.mu.Lock()
-	e.attached[node.ID] = cancel
-	e.wg.Add(1)
+	if e.closed {
+		e.mu.Unlock()
+		cancel()
+		return errors.Join(errors.New("ether is closed"), e.medium.Detach(ctx, node.ID))
+	}
+	if _, exists := e.attached[node.ID]; exists {
+		e.mu.Unlock()
+		cancel()
+		return errors.Join(errors.New("node is already attached"), e.medium.Detach(ctx, node.ID))
+	}
+	e.attached[node.ID] = current
 	e.mu.Unlock()
-	go e.readLoop(readCtx, node.ID)
+	go e.readLoop(readCtx, node.ID, current.done)
 	return nil
 }
 
 func (e *Ether) Detach(ctx context.Context, nodeID domain.NodeID) error {
 	e.mu.Lock()
-	cancel, exists := e.attached[nodeID]
+	current, exists := e.attached[nodeID]
 	if exists {
-		cancel()
 		delete(e.attached, nodeID)
+		current.cancel()
 	}
 	e.mu.Unlock()
 	if !exists {
 		return errors.New("node is not attached")
 	}
-	if err := e.medium.Detach(ctx, nodeID); err != nil {
-		return fmt.Errorf("detach medium: %w", err)
+	detachErr := e.medium.Detach(ctx, nodeID)
+	select {
+	case <-current.done:
+	case <-ctx.Done():
+		return errors.Join(detachErr, ctx.Err())
+	}
+	if detachErr != nil {
+		return fmt.Errorf("detach medium: %w", detachErr)
 	}
 	return nil
 }
 
-func (e *Ether) Close() {
+func (e *Ether) Close(ctx context.Context) error {
 	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return nil
+	}
+	e.closed = true
 	e.cancel()
-	for id, cancel := range e.attached {
-		cancel()
-		delete(e.attached, id)
+	ids := make([]domain.NodeID, 0, len(e.attached))
+	for id := range e.attached {
+		ids = append(ids, id)
 	}
 	e.mu.Unlock()
-	e.wg.Wait()
+	slices.Sort(ids)
+	var errs []error
+	for _, id := range ids {
+		if err := e.Detach(ctx, id); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (e *Ether) Forward(ctx context.Context, frame domain.Frame) error {
@@ -166,8 +204,8 @@ func (e *Ether) forwardTo(ctx context.Context, frame domain.Frame, target domain
 	return nil
 }
 
-func (e *Ether) readLoop(ctx context.Context, nodeID domain.NodeID) {
-	defer e.wg.Done()
+func (e *Ether) readLoop(ctx context.Context, nodeID domain.NodeID, done chan struct{}) {
+	defer close(done)
 	for {
 		frame, err := e.medium.Read(ctx, nodeID)
 		if err != nil {

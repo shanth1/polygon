@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/shanth1/polygon/core/internal/domain"
 )
@@ -101,6 +103,51 @@ func TestEtherRejectsUnknownDestination(t *testing.T) {
 	ether := NewEther(context.Background(), &fakeMedium{}, staticTopology{state: etherState(0)}, newRecordingSink(), 1)
 	if err := ether.Forward(context.Background(), ethernetFrame(t, "02:00:00:00:00:ff")); err == nil {
 		t.Fatal("expected unknown destination error")
+	}
+}
+
+type blockingMedium struct {
+	closed chan struct{}
+	once   sync.Once
+}
+
+func (m *blockingMedium) Attach(ctx context.Context, node domain.Node) error {
+	return nil
+}
+
+func (m *blockingMedium) Detach(ctx context.Context, nodeID domain.NodeID) error {
+	m.once.Do(func() {
+		close(m.closed)
+	})
+	return nil
+}
+
+func (m *blockingMedium) Read(ctx context.Context, nodeID domain.NodeID) (domain.Frame, error) {
+	<-m.closed
+	return domain.Frame{}, errors.New("medium is closed")
+}
+
+func (m *blockingMedium) Write(ctx context.Context, nodeID domain.NodeID, frame domain.Frame) error {
+	return nil
+}
+
+func TestEtherCloseReleasesBlockedRead(t *testing.T) {
+	medium := &blockingMedium{closed: make(chan struct{})}
+	ether := NewEther(context.Background(), medium, staticTopology{state: etherState(0)}, newRecordingSink(), 1)
+	if err := ether.Attach(context.Background(), domain.Node{ID: "node-1"}); err != nil {
+		t.Fatal(err)
+	}
+	closed := make(chan error, 1)
+	go func() {
+		closed <- ether.Close(context.Background())
+	}()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("close did not release the blocked read")
 	}
 }
 

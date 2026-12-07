@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"strings"
 
 	"github.com/shanth1/polygon/core/internal/domain"
 	yamlv3 "gopkg.in/yaml.v3"
@@ -128,6 +129,9 @@ func validate(scenario domain.Scenario) error {
 	}
 	if scenario.Nodes.Count < 3 || scenario.Nodes.Count > 10 {
 		return errors.New("nodes count must be between 3 and 10")
+	}
+	if strings.TrimSpace(scenario.Nodes.Image) == "" {
+		return errors.New("nodes image is required")
 	}
 	return nil
 }

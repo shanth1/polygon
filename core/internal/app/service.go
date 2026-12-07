@@ -29,21 +29,25 @@ type ParamsUpdate struct {
 }
 
 type SimulationService struct {
+	lifecycleMu sync.Mutex
 	mu          sync.RWMutex
 	scenario    domain.Scenario
 	state       domain.State
 	initial     []domain.Node
 	runtime     ports.NodeRuntime
+	ether       *Ether
 	mobility    ports.MobilityModel
 	propagation ports.PropagationModel
 	events      ports.EventSink
 	ctx         context.Context
 	cancel      context.CancelFunc
+	closed      bool
 }
 
 func NewSimulationService(
 	scenario domain.Scenario,
 	runtime ports.NodeRuntime,
+	medium ports.MediumAdapter,
 	mobility ports.MobilityModel,
 	propagation ports.PropagationModel,
 	events ports.EventSink,
@@ -71,26 +75,49 @@ func NewSimulationService(
 		Nodes:  nodes,
 	}
 	service.state.Links = service.calculateLinks(nodes, service.state.Params)
+	if medium != nil {
+		service.ether = NewEther(service.ctx, medium, service, events, seed)
+	}
 	return service, nil
 }
 
 func (s *SimulationService) Bootstrap(ctx context.Context) error {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.closed {
+		return errors.New("simulation service is closed")
+	}
 	s.mu.RLock()
 	nodes := slices.Clone(s.state.Nodes)
 	s.mu.RUnlock()
 	if err := s.runtime.Start(ctx, nodes, s.scenario.Network.Subnet); err != nil {
 		return fmt.Errorf("start runtime: %w", err)
 	}
+	if err := s.attachNodes(ctx, nodes); err != nil {
+		stopErr := s.runtime.Stop(context.Background())
+		return errors.Join(err, stopErr)
+	}
 	s.publishSnapshot()
 	return nil
 }
 
 func (s *SimulationService) Close(ctx context.Context) error {
-	s.cancel()
-	if err := s.runtime.Stop(ctx); err != nil {
-		return fmt.Errorf("stop runtime: %w", err)
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.closed {
+		return nil
 	}
-	return nil
+	s.closed = true
+	s.cancel()
+	var etherErr error
+	if s.ether != nil {
+		etherErr = s.ether.Close(ctx)
+	}
+	runtimeErr := s.runtime.Stop(ctx)
+	if runtimeErr != nil {
+		runtimeErr = fmt.Errorf("stop runtime: %w", runtimeErr)
+	}
+	return errors.Join(etherErr, runtimeErr)
 }
 
 func (s *SimulationService) State() domain.State {
@@ -100,6 +127,11 @@ func (s *SimulationService) State() domain.State {
 }
 
 func (s *SimulationService) Start() {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.closed {
+		return
+	}
 	s.mu.Lock()
 	s.state.Status = domain.SimulationRunning
 	s.mu.Unlock()
@@ -107,6 +139,11 @@ func (s *SimulationService) Start() {
 }
 
 func (s *SimulationService) Pause() {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.closed {
+		return
+	}
 	s.mu.Lock()
 	s.state.Status = domain.SimulationPaused
 	s.mu.Unlock()
@@ -114,24 +151,65 @@ func (s *SimulationService) Pause() {
 }
 
 func (s *SimulationService) Reset(ctx context.Context) error {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.closed {
+		return errors.New("simulation service is closed")
+	}
 	s.mu.Lock()
 	s.state.Status = domain.SimulationPaused
+	nodes := slices.Clone(s.state.Nodes)
 	s.mu.Unlock()
 
-	if err := s.runtime.Stop(ctx); err != nil {
-		return fmt.Errorf("stop runtime: %w", err)
+	detachErr := s.detachNodes(ctx, nodes)
+	stopErr := s.runtime.Stop(ctx)
+	if err := errors.Join(detachErr, stopErr); err != nil {
+		return err
 	}
-	if err := s.runtime.Start(ctx, slices.Clone(s.initial), s.scenario.Network.Subnet); err != nil {
+	initial := slices.Clone(s.initial)
+	if err := s.runtime.Start(ctx, initial, s.scenario.Network.Subnet); err != nil {
 		return fmt.Errorf("start runtime: %w", err)
+	}
+	if err := s.attachNodes(ctx, initial); err != nil {
+		stopErr := s.runtime.Stop(context.Background())
+		return errors.Join(err, stopErr)
 	}
 
 	s.mu.Lock()
-	s.state.Nodes = slices.Clone(s.initial)
+	s.state.Nodes = initial
 	s.state.Links = s.calculateLinks(s.state.Nodes, s.state.Params)
 	s.mu.Unlock()
 	s.publishStatus()
 	s.publishSnapshot()
 	return nil
+}
+
+func (s *SimulationService) attachNodes(ctx context.Context, nodes []domain.Node) error {
+	if s.ether == nil {
+		return nil
+	}
+	attached := make([]domain.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if err := s.ether.Attach(ctx, node); err != nil {
+			rollbackErr := s.detachNodes(context.Background(), attached)
+			return errors.Join(fmt.Errorf("attach %s: %w", node.ID, err), rollbackErr)
+		}
+		attached = append(attached, node)
+	}
+	return nil
+}
+
+func (s *SimulationService) detachNodes(ctx context.Context, nodes []domain.Node) error {
+	if s.ether == nil {
+		return nil
+	}
+	var errs []error
+	for _, node := range nodes {
+		if err := s.ether.Detach(ctx, node.ID); err != nil {
+			errs = append(errs, fmt.Errorf("detach %s: %w", node.ID, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (s *SimulationService) UpdateParams(update ParamsUpdate) (domain.SimulationParams, error) {
@@ -150,6 +228,11 @@ func (s *SimulationService) UpdateParams(update ParamsUpdate) (domain.Simulation
 }
 
 func (s *SimulationService) Ping(sourceID domain.NodeID, targetIP string, count int) error {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.closed {
+		return errors.New("simulation service is closed")
+	}
 	if count <= 0 {
 		return fmt.Errorf("%w: count must be positive", ErrInvalid)
 	}
@@ -198,7 +281,14 @@ func (s *SimulationService) Ping(sourceID domain.NodeID, targetIP string, count 
 	if err != nil {
 		return fmt.Errorf("start ping: %w", err)
 	}
-	go s.publishPingResults(request, results)
+	if s.ether == nil {
+		go s.publishPingResults(request, results)
+	} else {
+		go func() {
+			for range results {
+			}
+		}()
+	}
 	return nil
 }
 

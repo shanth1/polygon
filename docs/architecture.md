@@ -36,10 +36,18 @@ Polygon is a decoupled network emulation platform composed of three independent 
 
 ### 1. Transparent L2 Virtual Ether (Userspace Go)
 - Containers run with `--network=none`.
-- Polygon injects a virtual L2 interface (`TAP` / `veth`) into each container's `netns` and assigns predictable subnet IPs.
+- Polygon creates a non-persistent Linux `TAP` interface named `eth0` directly inside each container's `netns` and assigns its predictable MAC and subnet IP. No Linux bridge or host `veth` pair is used.
 - All raw Ethernet frames flow through Polygon's Go userspace `Ether`, which evaluates reachability, latency, throughput/speed, and packet drop per sender-receiver pair.
 - Operating at L2 enables ARP, ICMP (`ping`), TCP, UDP, and broadcast discovery natively without touching application code.
 - Userspace forwarding is chosen deliberately over eBPF/XDP for MVP simplicity, clean broadcast cloning per neighbor, and future wireless collision/half-duplex modeling.
+
+### Docker Mode Lifecycle
+- `NodeRuntime` creates containers with Docker `network=none`, injects node environment variables, captures process logs, and executes diagnostic commands through the Docker API.
+- On bootstrap, `SimulationService` starts all containers before attaching their TAP endpoints to `Ether`. A partial failure rolls back attached endpoints and created containers.
+- `TapAdapter` locks an OS thread, enters `/proc/<pid>/ns/net`, creates `eth0` with `IFF_TAP | IFF_NO_PI`, configures MAC/IP/link state through netlink, restores the original namespace, and retains the open descriptor in Go userspace.
+- Reset detaches every endpoint and waits for its reader before recreating containers and attaching new endpoints. Shutdown closes descriptors before stopping containers, which releases blocked TAP reads.
+- Real frames produce packet telemetry through `Ether`. Docker ping does not emit additional synthetic packet events.
+- On macOS, Core must run in the provided privileged Linux container with `--pid=host`, `/var/run/docker.sock`, and access to `/dev/net/tun`. Native mock mode remains available without Docker.
 
 ### 2. Extensible Medium Ports (Future-Proofing)
 The domain `Ether` processes medium-agnostic frames (`SenderID`, `MediumType`, `Payload`, `Meta`). Hardware-specific Linux transports live strictly behind `MediumAdapter`:

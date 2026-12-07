@@ -61,7 +61,7 @@ func (r *fakeRuntime) Logs(nodeID domain.NodeID) ([]domain.LogLine, error) {
 
 func TestSimulationServiceLifecycle(t *testing.T) {
 	sink := newRecordingSink()
-	service, err := NewSimulationService(testScenario(), &fakeRuntime{}, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
+	service, err := NewSimulationService(testScenario(), &fakeRuntime{}, nil, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestSimulationServiceStationaryStepDoesNotPublishSnapshots(t *testing.T) {
 	sink := newRecordingSink()
 	scenario := testScenario()
 	scenario.Mobility.Speed = 0
-	service, err := NewSimulationService(scenario, &fakeRuntime{}, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
+	service, err := NewSimulationService(scenario, &fakeRuntime{}, nil, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestSimulationServiceStationaryStepDoesNotPublishSnapshots(t *testing.T) {
 
 func TestSimulationServicePingPublishesPackets(t *testing.T) {
 	sink := newRecordingSink()
-	service, err := NewSimulationService(testScenario(), &fakeRuntime{}, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
+	service, err := NewSimulationService(testScenario(), &fakeRuntime{}, nil, mobility.NewRandomWalk(1), propagation.NewDistance(), sink, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

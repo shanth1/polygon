@@ -58,7 +58,7 @@ All JSON field names use `camelCase`.
 - `POST /simulation/pause` -> `200 OK` `{ "status": "paused" }`
 - `POST /simulation/reset` -> `200 OK` `{ "status": "paused" }`
 - `PATCH /simulation/params` (body: partial `SimulationParams`) -> `200 OK` (returns updated `SimulationParams`)
-- `POST /nodes/{id}/ping` (body: `{ "targetIp": "10.10.0.2", "count": 3 }`) -> `202 Accepted` `{ "started": true }`. Mock ping captures the selected link state for the whole batch and writes per-packet results plus a summary to the source node log.
+- `POST /nodes/{id}/ping` (body: `{ "targetIp": "10.10.0.2", "count": 3 }`) -> `202 Accepted` `{ "started": true }`. Mock ping captures the selected link state for the whole batch and writes per-packet results plus a summary to the source node log. Docker ping runs real one-packet `ping` commands through Docker Exec; command output and the final delivery summary are written to the source node log. In Docker mode, packet events come from actual Ether frames rather than additional synthetic ping results.
 - `GET /nodes/{id}/logs` -> `200 OK` `{ "nodeId": "node-1", "lines": [{ "timestamp": 1700000000000, "kind": "result", "stream": "stdout", "line": "..." }] }`
 
 ## WebSocket Messages (Server -> Client)

@@ -8,15 +8,19 @@ import (
 	"log"
 	"net/http"
 	"os/signal"
+	goruntime "runtime"
 	"syscall"
 	"time"
 
 	configyaml "github.com/shanth1/polygon/core/internal/adapters/config/yaml"
+	"github.com/shanth1/polygon/core/internal/adapters/medium/tap"
 	"github.com/shanth1/polygon/core/internal/adapters/mobility"
 	"github.com/shanth1/polygon/core/internal/adapters/propagation"
+	dockerruntime "github.com/shanth1/polygon/core/internal/adapters/runtime/docker"
 	runtimemock "github.com/shanth1/polygon/core/internal/adapters/runtime/mock"
 	"github.com/shanth1/polygon/core/internal/adapters/transport/httpws"
 	"github.com/shanth1/polygon/core/internal/app"
+	"github.com/shanth1/polygon/core/internal/ports"
 )
 
 func main() {
@@ -30,8 +34,11 @@ func run() error {
 	configPath := flag.String("config", "../configs/scenario.example.yaml", "scenario YAML path")
 	mode := flag.String("mode", "mock", "runtime mode")
 	flag.Parse()
-	if *mode != "mock" {
-		return fmt.Errorf("runtime mode %q is not implemented", *mode)
+	if *mode != "mock" && *mode != "docker" {
+		return fmt.Errorf("unknown runtime mode %q", *mode)
+	}
+	if *mode == "docker" && goruntime.GOOS != "linux" {
+		return errors.New("docker mode requires Linux; run Polygon Core in the provided Linux container")
 	}
 
 	scenario, err := configyaml.Load(*configPath)
@@ -45,10 +52,32 @@ func run() error {
 
 	seed := time.Now().UnixNano()
 	hub := httpws.NewHub()
-	runtime := runtimemock.NewRuntime(hub, seed+1)
+	var nodeRuntime ports.NodeRuntime
+	var medium ports.MediumAdapter
+	switch *mode {
+	case "mock":
+		nodeRuntime = runtimemock.NewRuntime(hub, seed+1)
+	case "docker":
+		dockerRuntime, err := dockerruntime.NewRuntime(ctx, hub, scenario.Nodes.Image)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if err := dockerRuntime.Close(); err != nil {
+				log.Printf("close Docker client: %v", err)
+			}
+		}()
+		tapAdapter, err := tap.NewAdapter(dockerRuntime, scenario.Network.Subnet)
+		if err != nil {
+			return err
+		}
+		nodeRuntime = dockerRuntime
+		medium = tapAdapter
+	}
 	service, err := app.NewSimulationService(
 		scenario,
-		runtime,
+		nodeRuntime,
+		medium,
 		mobility.NewRandomWalk(seed+2),
 		propagation.NewDistance(),
 		hub,
@@ -58,7 +87,9 @@ func run() error {
 		return err
 	}
 	if err := service.Bootstrap(runCtx); err != nil {
-		return err
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer shutdownCancel()
+		return errors.Join(err, service.Close(shutdownCtx))
 	}
 	engine := app.NewEngine(service, time.Duration(scenario.World.TickMs)*time.Millisecond)
 	go engine.Run(runCtx)
@@ -72,7 +103,7 @@ func run() error {
 	go func() {
 		serverErrors <- server.ListenAndServe()
 	}()
-	log.Printf("polygon listening on %s", *addr)
+	log.Printf("polygon listening on %s in %s mode", *addr, *mode)
 
 	var runErr error
 	select {

@@ -37,6 +37,14 @@ func TestLoadRejectsInvalidDropRate(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsEmptyNodeImage(t *testing.T) {
+	path := writeScenario(t, strings.Replace(validScenario, "image: test:latest", "image: \"\"", 1))
+	_, err := Load(path)
+	if err == nil || !strings.Contains(err.Error(), "nodes image") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func writeScenario(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "scenario.yaml")

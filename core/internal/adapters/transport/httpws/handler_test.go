@@ -145,7 +145,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	hub := httpws.NewHub()
 	runtime := runtimemock.NewRuntime(hub, 1)
-	service, err := app.NewSimulationService(testScenario(), runtime, mobility.NewRandomWalk(2), propagation.NewDistance(), hub, 3)
+	service, err := app.NewSimulationService(testScenario(), runtime, nil, mobility.NewRandomWalk(2), propagation.NewDistance(), hub, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
