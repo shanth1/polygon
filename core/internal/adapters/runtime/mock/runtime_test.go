@@ -56,7 +56,7 @@ func TestRuntimePingAndLogs(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("got %d log lines: %+v", len(lines), lines)
 	}
-	if lines[0].Kind != domain.LogKindResult || lines[2].Kind != domain.LogKindSummary || !strings.Contains(lines[0].Line, "node-1->node-2 seq=1/2") || !strings.Contains(lines[2].Line, "delivered=2 dropped=0 unreachable=0") {
+	if lines[0].Kind != domain.LogKindResult || lines[2].Kind != domain.LogKindSummary || !strings.Contains(lines[0].Line, "node-1->node-2 (10.10.0.2) seq=1/2") || !strings.Contains(lines[2].Line, "delivered=2 dropped=0 unreachable=0") {
 		t.Fatalf("unclear successful ping logs: %+v", lines)
 	}
 	sink.mu.Lock()

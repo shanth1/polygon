@@ -90,8 +90,8 @@ Envelope:
   "nodeId": "node-1",
   "kind": "result",
   "stream": "stdout",
-  "line": "PING #1 node-1->node-2 seq=1/3: delivered rtt=28ms"
+  "line": "PING #1 node-1->node-2 (10.10.0.2) seq=1/3: delivered rtt=28ms"
 }
 ```
-`kind` is `output` for process output, `result` for a per-packet diagnostic result, or `summary` for a diagnostic batch summary.
+`kind` is `output` for raw process or command output, `result` for a normalized per-packet diagnostic result, or `summary` for a diagnostic batch summary. Raw ping stdout remains `output` even when it reports packet loss. In `result` entries, stdout means delivered and stderr means not delivered; Docker derives this only from the ping exit code. `202 Accepted` confirms that a batch started, not that any packet was delivered.
 - `status` payload: `{ "status": "running" }`

@@ -14,6 +14,8 @@ Each container receives standard environment variables at startup:
 
 The workload process starts before TAP attachment. Applications that require networking immediately must wait for `eth0` and its configured address instead of assuming the interface exists in their entrypoint's first instruction.
 
+A frontend node maps directly to a deterministic Docker identity: `node-3` uses container name `polygon-node-3`, hostname `node-3`, and the IP displayed in the UI. Containers also carry `io.polygon.node` and `io.polygon.ip` labels. For example, `docker exec polygon-node-3 ping -c 3 10.10.0.4` runs a real ping from `node-3` to `node-4`.
+
 ### Transport Adaptation Strategy
 Unmodified Linux software interacts with kernel interfaces rather than raw physics:
 1. **IP / Ethernet (`eth0`) — Active in MVP:** `ping`, TCP, UDP, HTTP, gRPC, and broadcast protocols work through `TapAdapter`. ARP and IP packets cross the userspace Ether, which applies current reachability, delay, and loss.
@@ -21,7 +23,7 @@ Unmodified Linux software interacts with kernel interfaces rather than raw physi
 3. **BLE (`hci0`) — Future Adapter:** Polygon leverages Linux virtual Bluetooth (`/dev/vhci`) so standard BlueZ / BLE stacks advertise and scan peers dynamically based on proximity.
 
 ### Diagnostic Ping
-The control API executes the workload image's `ping` binary in the source container through Docker Exec. Replies and RTT come from real traffic; they are not derived from `LinkState`. The demo image includes BusyBox `ping`. Custom images must provide a compatible `ping -n -c 1 -W 1 <ip>` command.
+The control API executes the workload image's `ping` binary in the source container through Docker Exec. Replies and RTT come from real traffic; they are not derived from `LinkState`. The demo image includes BusyBox `ping`. Custom images must provide a compatible `ping -n -c 1 -W 1 <ip>` command. Raw command output is logged as `output`; a separate `result` entry reports delivery from the command exit code, and a final `summary` reports delivered and failed counts.
 
 ## 2. Observability & Metrics Side-Channel
 Simulated network traffic (Data Plane) and diagnostic observability (Side-Channel) must never share the same path.

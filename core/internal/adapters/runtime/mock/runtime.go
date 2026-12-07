@@ -104,7 +104,7 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 			case <-pingCtx.Done():
 				return
 			}
-			prefix := fmt.Sprintf("PING #%d %s->%s seq=%d/%d", pingID, request.SourceID, request.TargetID, sequence+1, request.Count)
+			prefix := fmt.Sprintf("PING #%d %s->%s (%s) seq=%d/%d", pingID, request.SourceID, request.TargetID, request.TargetIP, sequence+1, request.Count)
 			if delivered {
 				deliveredCount++
 				r.emitLog(request.SourceID, domain.LogKindResult, "stdout", fmt.Sprintf("%s: delivered rtt=%dms", prefix, request.Link.DelayMs))
@@ -124,8 +124,8 @@ func (r *Runtime) Ping(ctx context.Context, request domain.PingRequest) (<-chan 
 			stream = "stderr"
 		}
 		r.emitLog(request.SourceID, domain.LogKindSummary, stream, fmt.Sprintf(
-			"PING #%d %s->%s complete: sent=%d delivered=%d dropped=%d unreachable=%d distance=%.1fu range=%.1fu loss=%.1f%%",
-			pingID, request.SourceID, request.TargetID, request.Count, deliveredCount, droppedCount, unreachableCount,
+			"PING #%d %s->%s (%s) complete: sent=%d delivered=%d dropped=%d unreachable=%d distance=%.1fu range=%.1fu loss=%.1f%%",
+			pingID, request.SourceID, request.TargetID, request.TargetIP, request.Count, deliveredCount, droppedCount, unreachableCount,
 			request.Link.Distance, request.Range, request.Link.Loss*100,
 		))
 	}()

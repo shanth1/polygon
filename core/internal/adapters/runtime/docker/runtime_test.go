@@ -116,7 +116,11 @@ func TestRuntimeCreatesIsolatedNodes(t *testing.T) {
 			t.Fatalf("unexpected container config: %+v", config)
 		}
 		nodeID := domain.NodeID(config.Labels["io.polygon.node"])
-		if !reflect.DeepEqual(config.Env, nodeEnvironment(findNode(t, nodes, nodeID), nodes, "10.10.0.0/24")) {
+		node := findNode(t, nodes, nodeID)
+		if api.names[id] != "polygon-"+string(nodeID) || config.Hostname != string(nodeID) || config.Labels["io.polygon.ip"] != node.IP {
+			t.Fatalf("unclear container identity for %s: name=%s config=%+v", nodeID, api.names[id], config)
+		}
+		if !reflect.DeepEqual(config.Env, nodeEnvironment(node, nodes, "10.10.0.0/24")) {
 			t.Fatalf("unexpected environment for %s: %v", nodeID, config.Env)
 		}
 	}
@@ -168,6 +172,26 @@ func TestLineWriter(t *testing.T) {
 	writer.Close()
 	if !reflect.DeepEqual(lines, []string{"first", "second", "third"}) {
 		t.Fatalf("unexpected lines: %v", lines)
+	}
+}
+
+func TestPingCommandOutputIsNotMarkedAsResult(t *testing.T) {
+	runtime := newRuntime(newFakeDockerClient(), dockerSink{}, "demo:latest", "test")
+	runtime.emitCommandOutput("node-1", "stdout", "1 packets transmitted, 0 packets received, 100% packet loss")
+	lines, err := runtime.Logs("node-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 1 || lines[0].Kind != domain.LogKindOutput || lines[0].Stream != "stdout" {
+		t.Fatalf("raw ping output was misclassified: %+v", lines)
+	}
+}
+
+func TestPingSummary(t *testing.T) {
+	request := domain.PingRequest{SourceID: "node-1", TargetID: "node-2", TargetIP: "10.10.0.2", Count: 3}
+	expected := "PING #4 node-1->node-2 (10.10.0.2) complete: sent=3 delivered=1 failed=2"
+	if summary := pingSummary(4, request, 1); summary != expected {
+		t.Fatalf("unexpected ping summary: %s", summary)
 	}
 }
 

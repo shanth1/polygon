@@ -100,7 +100,8 @@ export function PingNode() {
           <span>Packet loss <strong>{(link.loss * 100).toFixed(1)}%</strong></span>
         </div>
       )}
-      <p className={styles.note}>Mock ICMP · The link snapshot is captured at launch and kept for the whole batch.</p>
+      <p className={styles.note}>Docker mode runs the real ping binary inside the source container. Mock mode simulates delivery using the link state captured at launch.</p>
+      {sourceId && targetIp && <code className={styles.command}>Docker CLI: docker exec polygon-{sourceId} ping -c {count} {targetIp}</code>}
       <div className={styles.feedback} aria-live="polite">
         {message && <span className={styles.success}>{message}</span>}
         {lastRunSource && <Link to="/" onClick={() => selectNode(lastRunSource)}>Open {lastRunSource} logs</Link>}

@@ -34,6 +34,15 @@ make web PORT=18080
 
 Core требует `--privileged`, `--pid=host` и Docker socket для работы с network namespace и TAP. Используй это только в доверенном локальном окружении. `Ctrl+C` закрывает TAP и удаляет созданные контейнеры.
 
+Имя контейнера совпадает с узлом на фронте: `node-3` → `polygon-node-3`. IP узла указан на canvas и в панели ping. Например, для проверки связи `node-3` → `node-4`:
+
+```bash
+docker ps --filter label=io.polygon.managed=true
+docker exec polygon-node-3 ping -c 3 10.10.0.4
+```
+
+Для интерактивного shell: `docker exec -it polygon-node-3 sh`. Команда ping выполняется внутри исходного контейнера, а её кадры проходят через Polygon Ether с текущими задержками и потерями.
+
 ### Mock-режим
 
 Mock работает нативно на macOS, создаёт виртуальные узлы и имитирует ping без Docker:

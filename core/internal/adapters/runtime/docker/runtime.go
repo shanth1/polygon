@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -50,15 +49,16 @@ type Runtime struct {
 	image  string
 	runID  string
 
-	mu      sync.RWMutex
-	nodes   map[domain.NodeID]containerNode
-	logs    map[domain.NodeID][]domain.LogLine
-	streams map[uint64]io.Closer
-	nextID  uint64
-	ctx     context.Context
-	cancel  context.CancelFunc
-	running bool
-	wg      sync.WaitGroup
+	mu           sync.RWMutex
+	nodes        map[domain.NodeID]containerNode
+	logs         map[domain.NodeID][]domain.LogLine
+	streams      map[uint64]io.Closer
+	nextID       uint64
+	pingSequence uint64
+	ctx          context.Context
+	cancel       context.CancelFunc
+	running      bool
+	wg           sync.WaitGroup
 }
 
 func NewRuntime(ctx context.Context, events ports.EventSink, image string) (*Runtime, error) {
@@ -104,6 +104,7 @@ func (r *Runtime) Start(ctx context.Context, nodes []domain.Node, subnet string)
 	r.nodes = make(map[domain.NodeID]containerNode, len(nodes))
 	r.logs = make(map[domain.NodeID][]domain.LogLine, len(nodes))
 	r.streams = make(map[uint64]io.Closer)
+	r.pingSequence = 0
 	r.running = true
 	r.mu.Unlock()
 
@@ -118,14 +119,16 @@ func (r *Runtime) Start(ctx context.Context, nodes []domain.Node, subnet string)
 
 func (r *Runtime) startNode(node domain.Node, nodes []domain.Node, subnet string) error {
 	created, err := r.client.ContainerCreate(r.ctx, &container.Config{
-		Image: r.image,
-		Env:   nodeEnvironment(node, nodes, subnet),
+		Image:    r.image,
+		Hostname: string(node.ID),
+		Env:      nodeEnvironment(node, nodes, subnet),
 		Labels: map[string]string{
 			"io.polygon.managed": "true",
 			"io.polygon.run":     r.runID,
 			"io.polygon.node":    string(node.ID),
+			"io.polygon.ip":      node.IP,
 		},
-	}, &container.HostConfig{NetworkMode: "none"}, nil, nil, r.containerName(node.ID))
+	}, &container.HostConfig{NetworkMode: "none"}, nil, nil, containerName(node.ID))
 	if err != nil {
 		return fmt.Errorf("create container: %w", err)
 	}
@@ -210,8 +213,8 @@ func (r *Runtime) Close() error {
 	return r.client.Close()
 }
 
-func (r *Runtime) containerName(nodeID domain.NodeID) string {
-	return fmt.Sprintf("%s-%s-%s", containerPrefix, r.runID, nodeID)
+func containerName(nodeID domain.NodeID) string {
+	return fmt.Sprintf("%s-%s", containerPrefix, nodeID)
 }
 
 func (r *Runtime) registerStream(stream io.Closer) (uint64, error) {
@@ -266,8 +269,4 @@ func nodeEnvironment(node domain.Node, nodes []domain.Node, subnet string) []str
 
 func pingCommand(targetIP string) []string {
 	return []string{"ping", "-n", "-c", "1", "-W", "1", targetIP}
-}
-
-func pingSummary(request domain.PingRequest, delivered int) string {
-	return "PING " + string(request.SourceID) + "->" + string(request.TargetID) + " complete: sent=" + strconv.Itoa(request.Count) + " delivered=" + strconv.Itoa(delivered)
 }
