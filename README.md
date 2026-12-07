@@ -37,8 +37,14 @@ Core требует `--privileged`, `--pid=host` и Docker socket для раб�
 Имя контейнера совпадает с узлом на фронте: `node-3` → `polygon-node-3`. IP узла указан на canvas и в панели ping. Например, для проверки связи `node-3` → `node-4`:
 
 ```bash
-docker ps --filter label=io.polygon.managed=true
+make nodes
 docker exec polygon-node-3 ping -c 3 10.10.0.4
+```
+
+`make nodes` выводит таблицу «нода → контейнер → IP». Без Make используй:
+
+```bash
+docker ps --filter label=io.polygon.managed=true --format 'table {{.Label "io.polygon.node"}}\t{{.Names}}\t{{.Label "io.polygon.ip"}}'
 ```
 
 Для интерактивного shell: `docker exec -it polygon-node-3 sh`. Команда ping выполняется внутри исходного контейнера, а её кадры проходят через Polygon Ether с текущими задержками и потерями.

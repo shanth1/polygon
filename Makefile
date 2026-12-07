@@ -17,7 +17,7 @@ CORE_IMAGE ?= polygon-core:latest
 NODE_IMAGE ?= polygon-demo-node:latest
 CORE_CONTAINER ?= polygon-core
 
-.PHONY: help run web build build-linux test test-race vet check fmt tidy docker-build core-image demo-image docker-run docker-up clean
+.PHONY: help run web build build-linux test test-race vet check fmt tidy docker-build core-image demo-image docker-run docker-up nodes clean
 
 help:
 	@printf '%s\n' \
@@ -36,6 +36,7 @@ help:
 		'make docker-build  Build Core and demo node images' \
 		'make docker-up     Build images and run Docker mode' \
 		'make docker-run    Run Docker mode using existing images' \
+		'make nodes         Show node, container, and IP mapping' \
 		'make clean         Remove Polygon binaries' \
 		'' \
 		'Use the same PORT for Core and Web, for example:' \
@@ -92,6 +93,9 @@ docker-run:
 		$(CORE_IMAGE) --mode=docker --config=/etc/polygon/scenario.yaml --addr=:8080
 
 docker-up: docker-build docker-run
+
+nodes:
+	@$(DOCKER) ps --filter label=io.polygon.managed=true --format 'table {{.Label "io.polygon.node"}}\t{{.Names}}\t{{.Label "io.polygon.ip"}}'
 
 clean:
 	rm -f $(BINARY) $(LINUX_BINARY)
