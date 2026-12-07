@@ -17,7 +17,7 @@ CORE_IMAGE ?= polygon-core:latest
 NODE_IMAGE ?= polygon-demo-node:latest
 CORE_CONTAINER ?= polygon-core
 
-.PHONY: help run web build build-linux test test-race vet check fmt tidy docker-build core-image demo-image docker-run docker-up nodes clean
+.PHONY: help run web build build-linux test test-race vet check fmt tidy docker-build core-image demo-image docker-run docker-up docker-stop nodes clean
 
 help:
 	@printf '%s\n' \
@@ -35,7 +35,8 @@ help:
 		'make tidy          Tidy Core Go module dependencies' \
 		'make docker-build  Build Core and demo node images' \
 		'make docker-up     Build images and run Docker mode' \
-		'make docker-run    Run Docker mode using existing images' \
+		'make docker-run    Restart Docker mode using existing images' \
+		'make docker-stop   Stop Core and remove Polygon node containers' \
 		'make nodes         Show node, container, and IP mapping' \
 		'make clean         Remove Polygon binaries' \
 		'' \
@@ -83,7 +84,7 @@ core-image:
 demo-image:
 	$(DOCKER) build -t $(NODE_IMAGE) examples/demo-node
 
-docker-run:
+docker-run: docker-stop
 	$(DOCKER) run --rm --name $(CORE_CONTAINER) \
 		--privileged \
 		--pid=host \
@@ -93,6 +94,11 @@ docker-run:
 		$(CORE_IMAGE) --mode=docker --config=/etc/polygon/scenario.yaml --addr=:8080
 
 docker-up: docker-build docker-run
+
+docker-stop:
+	@$(DOCKER) rm -f $(CORE_CONTAINER) >/dev/null 2>&1 || true
+	@containers=$$($(DOCKER) ps -aq --filter label=io.polygon.managed=true); \
+		if [ -n "$$containers" ]; then $(DOCKER) rm -f $$containers >/dev/null; fi
 
 nodes:
 	@$(DOCKER) ps --filter label=io.polygon.managed=true --format 'table {{.Label "io.polygon.node"}}\t{{.Names}}\t{{.Label "io.polygon.ip"}}'

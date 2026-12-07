@@ -30,9 +30,9 @@ make docker-up PORT=18080
 make web PORT=18080
 ```
 
-`docker-up` собирает `polygon-core:latest` и `polygon-demo-node:latest`, затем запускает backend в Linux-контейнере и создаёт реальные workload-контейнеры из `nodes.image`. Для повторного запуска без пересборки используй `make docker-run PORT=18080`.
+`docker-up` собирает `polygon-core:latest` и `polygon-demo-node:latest`, затем запускает backend в Linux-контейнере и создаёт реальные workload-контейнеры из `nodes.image`. Для повторного запуска без пересборки используй `make docker-run PORT=18080`. Перед запуском команда автоматически удаляет предыдущий `polygon-core` и оставшиеся Polygon-ноды, поэтому повторный запуск не вызывает конфликт стабильных имён.
 
-Core требует `--privileged`, `--pid=host` и Docker socket для работы с network namespace и TAP. Используй это только в доверенном локальном окружении. `Ctrl+C` закрывает TAP и удаляет созданные контейнеры.
+Core требует `--privileged`, `--pid=host` и Docker socket для работы с network namespace и TAP. Используй это только в доверенном локальном окружении. `Ctrl+C` закрывает TAP и удаляет созданные контейнеры. Для отдельной полной остановки и очистки после аварийного завершения используй `make docker-stop`.
 
 Имя контейнера совпадает с узлом на фронте: `node-3` → `polygon-node-3`. IP узла указан на canvas и в панели ping. Например, для проверки связи `node-3` → `node-4`:
 
